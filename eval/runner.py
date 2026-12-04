@@ -39,7 +39,10 @@ def _setup(tools) -> str:
 
 
 def run(only: tuple[str, ...], limit: int | None, seed: int, out_dir: Path) -> dict:
-    """Run the chosen suites and write ``<date>.json`` / ``.md`` after each one."""
+    """Run the chosen suites and write ``<date>.json`` / ``.md`` after each one.
+
+    Suites not run keep the results already saved for the same date.
+    """
     validate_required_config(secrets)
     tools = build_tools(app_config, secrets, infra)
     warm_up(tools)
@@ -50,7 +53,10 @@ def run(only: tuple[str, ...], limit: int | None, seed: int, out_dir: Path) -> d
     queries = english_queries(catalogue, size("text"), seed)
 
     date = dt.date.today().isoformat()
-    results: dict = {"date": date, "seed": seed, "setup": _setup(tools), "catalogue": len(catalogue)}
+    # A partial run (--only) updates today's file and keeps the other suites' results.
+    previous = out_dir / f"{date}.json"
+    results: dict = json.loads(previous.read_text(encoding="utf-8")) if previous.exists() else {}
+    results.update({"date": date, "seed": seed, "setup": _setup(tools), "catalogue": len(catalogue)})
     jobs = {
         "photo": lambda: photo.run(container.search, tools.image_store, sample(size("photo"), "photo"), seed),
         "recommendations": lambda: recommendations.run(container.recommendations, sample(size("recommendations"), "recs")),

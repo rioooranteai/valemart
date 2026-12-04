@@ -4,17 +4,75 @@
   "setup": "Intel64 Family 6 Model 140 Stepping 1, GenuineIntel, NVIDIA GeForce RTX 3050 Laptop GPU; models on cuda; reranker bge-reranker-v2-m3; indexes in Pinecone's cloud",
   "catalogue": 29683,
   "photo": {
-    "first_result": {
-      "mean": 0.8367,
-      "low": 0.7933,
-      "high": 0.8767,
-      "n": 300
+    "none": {
+      "first_result": {
+        "mean": 0.99,
+        "low": 0.9767,
+        "high": 1.0,
+        "n": 300
+      },
+      "in_top_10": {
+        "mean": 0.9967,
+        "low": 0.99,
+        "high": 1.0,
+        "n": 300
+      }
     },
-    "in_top_10": {
-      "mean": 0.97,
-      "low": 0.95,
-      "high": 0.9867,
-      "n": 300
+    "crop": {
+      "first_result": {
+        "mean": 0.9667,
+        "low": 0.9467,
+        "high": 0.9867,
+        "n": 300
+      },
+      "in_top_10": {
+        "mean": 0.9967,
+        "low": 0.99,
+        "high": 1.0,
+        "n": 300
+      }
+    },
+    "rotate": {
+      "first_result": {
+        "mean": 0.9,
+        "low": 0.8633,
+        "high": 0.9333,
+        "n": 300
+      },
+      "in_top_10": {
+        "mean": 0.98,
+        "low": 0.9633,
+        "high": 0.9933,
+        "n": 300
+      }
+    },
+    "blur": {
+      "first_result": {
+        "mean": 0.9933,
+        "low": 0.9833,
+        "high": 1.0,
+        "n": 300
+      },
+      "in_top_10": {
+        "mean": 0.9967,
+        "low": 0.99,
+        "high": 1.0,
+        "n": 300
+      }
+    },
+    "all": {
+      "first_result": {
+        "mean": 0.8367,
+        "low": 0.7933,
+        "high": 0.8767,
+        "n": 300
+      },
+      "in_top_10": {
+        "mean": 0.97,
+        "low": 0.95,
+        "high": 0.9867,
+        "n": 300
+      }
     }
   },
   "recommendations": {

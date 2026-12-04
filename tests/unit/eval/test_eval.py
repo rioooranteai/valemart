@@ -5,7 +5,7 @@ from PIL import Image
 from app.services.product.model import ProductSummary
 from app.services.search.model import ProductHit
 from eval.catalogue import Item, load_catalogue
-from eval.distort import distort
+from eval.distort import CONDITIONS, conditions
 from eval.queries import Query, english_queries, indonesian_queries
 from eval.report import render
 from eval.stats import estimate, median_seconds, paired_p_value
@@ -63,10 +63,14 @@ def test_estimate_and_paired_test():
     assert median_seconds([300.0, 1000.0, 400.0]) == 0.4
 
 
-def test_distortion_is_reproducible_and_changes_the_photo():
+def test_conditions_share_one_draw_and_are_reproducible():
     photo = Image.new("RGB", (100, 150), "red")
-    a, b = distort(photo, random.Random("s:1")), distort(photo, random.Random("s:1"))
-    assert a.tobytes() == b.tobytes() and a.size != photo.size
+    a, b = conditions(photo, random.Random("s:1")), conditions(photo, random.Random("s:1"))
+    assert list(a) == list(CONDITIONS)
+    assert a["none"] is photo
+    assert a["all"].tobytes() == b["all"].tobytes()
+    assert a["crop"].size == a["all"].size != photo.size  # same crop alone and combined
+    assert a["rotate"].size == a["blur"].size == photo.size
 
 
 def test_report_renders_the_figure_sections():
@@ -74,9 +78,10 @@ def test_report_renders_the_figure_sections():
     results = {
         "date": "2026-12-04", "setup": "test",
         "text": {"with_reranker": est, "without_reranker": est, "gain_points": 10.9, "p_value": 0.0001},
-        "photo": {"first_result": est, "in_top_10": est},
+        "photo": {"none": {"first_result": est, "in_top_10": est}, "all": {"first_result": est, "in_top_10": est}},
         "latency": {"photo_s": 0.38, "words_s": 0.92, "photo_and_words_s": 0.95, "runs_each": 30},
     }
     text = render(results)
     assert "84.5% (95% CI 82.0% to 87.0%, n = 200)" in text
     assert "p < 0.001" in text and "Words: 0.92 s" in text
+    assert "| As in the catalogue (no distortion) | 84.5%" in text and "| Cropped + rotated + blurred |" in text

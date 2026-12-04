@@ -7,8 +7,18 @@ def _pct(value: float) -> str:
     return f"{value * 100:.1f}%"
 
 
-def _ci(est: dict) -> str:
-    return f"{_pct(est['mean'])} (95% CI {_pct(est['low'])} to {_pct(est['high'])}, n = {est['n']})"
+_PHOTO_LABELS = {
+    "none": "As in the catalogue (no distortion)",
+    "crop": "Cropped (75-90% of each side kept)",
+    "rotate": "Rotated (5-15 degrees)",
+    "blur": "Blurred (Gaussian, 1-2 px)",
+    "all": "Cropped + rotated + blurred",
+}
+
+
+def _ci(est: dict, n: bool = True) -> str:
+    count = f", n = {est['n']}" if n else ""
+    return f"{_pct(est['mean'])} (95% CI {_pct(est['low'])} to {_pct(est['high'])}{count})"
 
 
 def render(results: dict) -> str:
@@ -31,8 +41,11 @@ def render(results: dict) -> str:
             c = colours[i] if i < len(colours) else ("", None)
             lines.append(f"| {t[0]} | {_pct(t[1]) if t[1] is not None else ''} | {c[0]} | {_pct(c[1]) if c[1] is not None else ''} |")
     if photo := results.get("photo"):
-        lines += ["", "## Search with a photo (cropped, rotated, blurred)",
-                  f"- First result: {_ci(photo['first_result'])}", f"- In the top 10: {_ci(photo['in_top_10'])}"]
+        n = next(iter(photo.values()))["first_result"]["n"]
+        lines += ["", f"## Search with a photo ({n} catalogue photos, each condition separately)", "",
+                  "| Photo | First result | In the top 10 |", "|---|---|---|"]
+        for condition, row in photo.items():
+            lines.append(f"| {_PHOTO_LABELS.get(condition, condition)} | {_ci(row['first_result'], n=False)} | {_ci(row['in_top_10'], n=False)} |")
     if recs := results.get("recommendations"):
         lines += ["", "## Recommendations (same product type, 5 per row)"]
         for key, label in (("looks_like_this", "Looks like this"), ("you_may_also_like", "You may also like")):

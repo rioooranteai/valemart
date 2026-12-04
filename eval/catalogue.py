@@ -21,12 +21,14 @@ class Item:
         product_code: 7-digit design code.
         category: ``product_type_name``, e.g. ``Hoodie``.
         colour: ``colour_group_name``, e.g. ``Dark Blue``.
+        department: ``index_group_name``, e.g. ``Ladieswear`` (the store's departments).
     """
 
     product_id: str
     product_code: str
     category: str
     colour: str
+    department: str = ""
 
 
 def load_catalogue(articles_csv: Path, has_photo: Callable[[str], bool]) -> list[Item]:
@@ -45,5 +47,13 @@ def load_catalogue(articles_csv: Path, has_photo: Callable[[str], bool]) -> list
     for row in rows:
         product_id = row["article_id"].zfill(10)
         if has_photo(product_id):
-            items.append(Item(product_id, product_id[:7], row["product_type_name"], row["colour_group_name"]))
+            items.append(
+                Item(
+                    product_id,
+                    product_id[:7],
+                    row["product_type_name"],
+                    row["colour_group_name"],
+                    row.get("index_group_name", ""),
+                )
+            )
     return items

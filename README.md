@@ -26,6 +26,7 @@
 - [API](#api)
 - [Project layout](#project-layout)
 - [Data and indexing](#data-and-indexing)
+- [Evaluation](#evaluation)
 - [Configuration](#configuration)
 - [Development](#development)
 - [Engineering decisions](#engineering-decisions)
@@ -227,6 +228,7 @@ app/
     ├── schemas/            #   Pydantic in/out, with from_domain()
     ├── dependencies.py · error_handlers.py · image_upload.py · web_app.py
 
+eval/                       # offline evaluation (python -m eval); results/ holds each run
 devtools/                   # offline: never imported by app/
 ├── download_hm.py          #   articles.csv / photos from the Kaggle zip, by byte range
 ├── build_index.py          #   incremental index build (--dry-run, --limit, --only, --recreate)
@@ -274,6 +276,27 @@ embedded text follows a fixed template, for example:
 Shape Up 30 den 1p Tights. Leggings/Tights for women in dark Black, solid.
 Socks and Tights. Tights with built-in support to lift the bottom. ...
 ```
+
+---
+
+## Evaluation
+
+`uv run python -m eval` measures the running code on the full catalogue, with automatic
+labels (product type and colour from `articles.csv`) and 95% bootstrap intervals. It reads
+the indexes only. Each run is saved in `eval/results/<date>.md` and `.json`.
+
+| Suite | Test set | Measure |
+|---|---|---|
+| `text` | 200 "<colour> <type>" queries (e.g. "white hoodie") | share of the top 10 with that type and colour, with and without the reranker (paired permutation test) |
+| `indonesian` | every "<jenis> <warna>" pair of the portfolio's word lists (e.g. "hoodie putih") | the same, overall and per word |
+| `photo` | 300 catalogue photos, cropped, rotated and blurred | same product first / in the top 10 |
+| `recommendations` | 200 products, 5 per row | share of the same product type; own colourways shown |
+| `latency` | 30 searches per mode | median seconds, in process, including Pinecone |
+
+Queries only use type and colour pairs with at least 10 matching products, so a perfect
+top 10 is always possible. `--only text,photo` runs some suites, `--limit 5` makes a quick
+smoke run. Note that each reranked query is one request to Pinecone's rerank API (about
+360 per full run), which counts against the plan's quota.
 
 ---
 

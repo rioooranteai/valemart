@@ -55,4 +55,52 @@ def render(results: dict) -> str:
         lines += ["", f"## Speed (median of {speed['runs_each']} searches each)",
                   f"- Photo: {speed['photo_s']:.2f} s", f"- Words: {speed['words_s']:.2f} s",
                   f"- Photo + words: {speed['photo_and_words_s']:.2f} s"]
+    if prof := results.get("profile"):
+        lines += _profile(prof)
     return "\n".join(lines) + "\n"
+
+
+_STAT_COLUMNS = ("min", "mean", "median", "p90", "p95", "max")
+_MODE_NAMES = {"words": "Words", "photo": "Photo", "photo_and_words": "Photo + words"}
+
+
+def _stage_table(stages: dict, total_key: str) -> list[str]:
+    total_mean = stages[total_key]["mean"] if total_key in stages else None
+    rows = [
+        "| Stage | " + " | ".join(_STAT_COLUMNS) + " | share of mean |",
+        "|---" * (len(_STAT_COLUMNS) + 2) + "|",
+    ]
+    for stage, s in stages.items():
+        share = f"{s['mean'] / total_mean * 100:.0f}%" if total_mean else ""
+        rows.append(f"| {stage} | " + " | ".join(f"{s[c]:.0f}" for c in _STAT_COLUMNS) + f" | {share} |")
+    return rows
+
+
+def _profile(prof: dict) -> list[str]:
+    lines = ["", "## Latency profile per stage (ms)", ""]
+    for mode, stages in prof["in_process"].items():
+        if "total" not in stages:
+            lines += [f"### {_MODE_NAMES[mode]}, in process: no complete searches", ""]
+            continue
+        n = stages["total"]["n"]
+        lines += [f"### {_MODE_NAMES[mode]}, in process (n = {n})", "", *_stage_table(stages, "total"), ""]
+    d = prof["photo_decode"]
+    lines += [
+        f"Photo decode (JPEG, median file {prof['photo_bytes_median_kb']} KB): median "
+        f"{d['median']:.0f} ms, p90 {d['p90']:.0f} ms, max {d['max']:.0f} ms.",
+        "",
+    ]
+    for mode, stages in prof["http"].items():
+        if not stages.get("request"):
+            lines += [f"### {_MODE_NAMES[mode]}, over HTTP: no complete searches", ""]
+            continue
+        n = stages["request"]["n"]
+        lines += [f"### {_MODE_NAMES[mode]}, over HTTP (n = {n})", "", *_stage_table(stages, "request"), ""]
+    if prof.get("note"):
+        lines.append(prof["note"])
+    elif prof["not_reranked"]:
+        lines.append(
+            f"{prof['not_reranked']} searches were not reranked (Pinecone rate limit) and are left out; "
+            f"reranked searches were paced {prof.get('rerank_pacing_s', 0)} s apart."
+        )
+    return lines

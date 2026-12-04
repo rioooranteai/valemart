@@ -15,14 +15,19 @@ from PIL import Image
 from app.services.search.service import SearchService
 from eval.queries import Query
 from eval.stats import median_seconds
+from eval.suites.scoring import RerankUnavailable
 
 MODES = ("words", "photo", "photo_and_words")
 
 
 def _timed(call: Callable[[], object]) -> float:
     started = time.perf_counter()
-    call()
-    return (time.perf_counter() - started) * 1000
+    result = call()
+    elapsed = (time.perf_counter() - started) * 1000
+    if getattr(result, "reranked", True) is False and getattr(result, "hits", None) is not None:
+        # A word search that skipped the reranker (quota, outage) finishes early: not comparable.
+        raise RerankUnavailable("A timed word search was not reranked (quota or outage).")
+    return elapsed
 
 
 def run(search: SearchService, queries: Sequence[Query], photos: Sequence[Image.Image]) -> dict:

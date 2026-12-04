@@ -17,12 +17,12 @@ from devtools.hm.dataset import ARTICLES_CSV
 from eval import report
 from eval.catalogue import load_catalogue
 from eval.queries import english_queries, indonesian_queries
-from eval.suites import indonesian, latency, photo, recommendations, text
+from eval.suites import indonesian, latency, photo, profile, recommendations, text
 
 logger = logging.getLogger(__name__)
 
-SUITES = ("photo", "recommendations", "text", "indonesian", "latency")  # reranker-free first
-SIZES = {"text": 200, "photo": 300, "recommendations": 200, "latency": 30}
+SUITES = ("photo", "recommendations", "text", "indonesian", "latency", "profile")  # reranker-free first
+SIZES = {"text": 200, "photo": 300, "recommendations": 200, "latency": 30, "profile": 50, "profile_http": 30}
 
 
 def _setup(tools) -> str:
@@ -66,6 +66,12 @@ def run(only: tuple[str, ...], limit: int | None, seed: int, out_dir: Path) -> d
             container.search,
             queries[: size("latency")],
             [tools.image_store.load(i.product_id) for i in sample(size("latency"), "latency")],
+        ),
+        "profile": lambda: profile.run(
+            container,
+            [tools.image_store.find(i.product_id).path.read_bytes() for i in sample(size("profile"), "profile")],
+            queries[: size("profile")],
+            http_runs=size("profile_http"),
         ),
     }
     out_dir.mkdir(parents=True, exist_ok=True)

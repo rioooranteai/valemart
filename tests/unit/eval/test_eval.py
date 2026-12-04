@@ -85,3 +85,64 @@ def test_report_renders_the_figure_sections():
     assert "84.5% (95% CI 82.0% to 87.0%, n = 200)" in text
     assert "p < 0.001" in text and "Words: 0.92 s" in text
     assert "| As in the catalogue (no distortion) | 84.5%" in text and "| Cropped + rotated + blurred |" in text
+
+
+def test_percentiles_and_description():
+    from eval.stats import describe_ms, percentile
+
+    values = [float(v) for v in range(1, 101)]
+    assert percentile(values, 90) == 90 and percentile(values, 95) == 95 and percentile([7.0], 90) == 7
+    d = describe_ms(values)
+    assert (d["min"], d["median"], d["max"], d["n"]) == (1, 50.5, 100, 100)
+
+
+def test_stage_log_collects_timed_blocks():
+    import logging
+
+    from app.core.timing import timed
+    from eval.stage_log import capture
+
+    logger = logging.getLogger("app.services.search.retrieval")
+    with capture() as log:
+        with timed("text.encode", logger):
+            pass
+        with timed("text.encode", logger):
+            pass
+        stages = log.take()
+    assert list(stages) == ["text.encode"] and stages["text.encode"] >= 0
+    assert log.take() == {}
+    assert logger.propagate is True
+
+
+def test_report_renders_the_profile_tables():
+    stat = {"min": 1.0, "mean": 50.0, "median": 40.0, "p90": 90.0, "p95": 95.0, "max": 120.0, "n": 50}
+    total = dict(stat, mean=100.0)
+    prof = {
+        "in_process": {"words": {"text.rerank": stat, "total": total}},
+        "photo_decode": stat, "photo_bytes_median_kb": 180,
+        "http": {"words": {"request": total, "api overhead": stat}}, "not_reranked": 0,
+    }
+    text = render({"date": "d", "setup": "s", "profile": prof})
+    assert "| text.rerank | 1 | 50 | 40 | 90 | 95 | 120 | 50% |" in text
+    assert "### Words, over HTTP (n = 50)" in text and "median file 180 KB" in text
+
+
+def test_latency_refuses_word_searches_that_were_not_reranked():
+    from types import SimpleNamespace
+
+    import pytest
+
+    from eval.suites.latency import _timed
+    from eval.suites.scoring import RerankUnavailable
+
+    assert _timed(lambda: SimpleNamespace(hits=[], reranked=True)) >= 0
+    with pytest.raises(RerankUnavailable):
+        _timed(lambda: SimpleNamespace(hits=[], reranked=False))
+
+
+def test_report_survives_a_profile_without_word_results():
+    stat = {"min": 1.0, "mean": 2.0, "median": 2.0, "p90": 3.0, "p95": 3.0, "max": 4.0, "n": 5}
+    prof = {"in_process": {"words": {}}, "photo_decode": stat, "photo_bytes_median_kb": 1,
+            "http": {"words": {"request": [], "api overhead": []}}, "not_reranked": 5}
+    text = render({"date": "d", "setup": "s", "profile": prof})
+    assert "no complete searches" in text

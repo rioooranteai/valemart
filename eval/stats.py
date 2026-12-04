@@ -57,3 +57,25 @@ def paired_p_value(a: Sequence[float], b: Sequence[float], seed: int = 0) -> flo
 def median_seconds(durations_ms: Sequence[float]) -> float:
     """Median of durations in milliseconds, in seconds."""
     return statistics.median(durations_ms) / 1000
+
+
+def percentile(values: Sequence[float], q: float) -> float:
+    """Nearest-rank percentile (``q`` in 0..100) of a non-empty sample."""
+    ordered = sorted(values)
+    rank = max(1, -(-len(ordered) * q // 100))  # ceil(n * q / 100)
+    return ordered[int(rank) - 1]
+
+
+def describe_ms(values: Sequence[float]) -> dict[str, float]:
+    """Min, mean, median, p90, p95 and max of durations in ms, rounded to 0.1 ms."""
+    if not values:
+        return {}
+    summary = {
+        "min": min(values),
+        "mean": sum(values) / len(values),
+        "median": statistics.median(values),
+        "p90": percentile(values, 90),
+        "p95": percentile(values, 95),
+        "max": max(values),
+    }
+    return {k: round(v, 1) for k, v in summary.items()} | {"n": len(values)}

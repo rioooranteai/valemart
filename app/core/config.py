@@ -65,6 +65,7 @@ class Infra(BaseSettings):
         IMAGE_DIR: Folder with one ``<product_id>.jpg`` per indexed product. Defaults to
             ``DATA_DIR/hm/images`` when unset.
         MODEL_DEVICE: ``auto`` (CUDA when available, else CPU), ``cuda`` or ``cpu``.
+        WEB_APP_DIR: Static web app served at ``/``; unset or missing serves the API only.
     """
 
     model_config = SettingsConfigDict(env_file=None, extra="ignore")
@@ -72,6 +73,7 @@ class Infra(BaseSettings):
     DATA_DIR: Path = PROJECT_ROOT / "data"
     IMAGE_DIR: Path | None = None
     MODEL_DEVICE: str = "auto"
+    WEB_APP_DIR: Path | None = PROJECT_ROOT / "web-app"
 
     @property
     def image_dir(self) -> Path:

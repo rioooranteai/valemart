@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vale Mart - Search by words or photo</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <link rel="stylesheet" href="css/main.css">
+    <link rel="stylesheet" href="css/shop.css">
+    <link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+
+    <div class="loading-overlay" id="loadingOverlay" aria-live="polite">
+        <div class="loading-spinner"></div>
+        <div class="loading-text">Searching<span class="loading-dots"></span></div>
+        <p class="loading-subtext">Finding matching products…</p>
+    </div>
+
+    <header class="header">
+        <nav class="navbar">
+            <div class="nav-left">
+                <a href="index.html" class="nav-link active">Shop</a>
+            </div>
+            <div class="nav-center">
+                <a href="index.html" class="logo">
+                    <div class="logo-circle">
+                        <svg viewBox="0 0 100 100" width="40" height="40" aria-hidden="true">
+                            <circle cx="50" cy="50" r="45" fill="none" stroke="currentColor" stroke-width="2"/>
+                            <path d="M 30 50 L 50 30 L 70 50 L 50 70 Z" fill="currentColor"/>
+                        </svg>
+                    </div>
+                    <span class="logo-text">VALE MART</span>
+                </a>
+            </div>
+            <div class="nav-right">
+                <button class="cart-btn" type="button" aria-label="Bag">
+                    <i class="fas fa-shopping-bag" aria-hidden="true"></i>
+                    <span class="cart-count">0</span>
+                </button>
+            </div>
+        </nav>
+    </header>
+
+    <main class="main-content">
+        <div class="page-header">
+            <h1 class="page-title">Products</h1>
+        </div>
+
+        <div class="shop-container">
+
+            <aside class="sidebar">
+                <div class="filters-header">
+                    <h2 class="filters-title">
+                        Filters
+                        <span class="filters-count" id="filtersCount">0</span>
+                    </h2>
+                </div>
+
+                <!-- Search: words, photo, or both -->
+                <div class="filter-section">
+                    <button class="filter-section-header active" type="button" data-section="search">
+                        <span>Search</span>
+                        <i class="fas fa-chevron-down" aria-hidden="true"></i>
+                    </button>
+                    <div class="filter-section-content show" id="searchSection">
+
+                        <div class="search-method">
+                            <label class="search-method-label" for="textSearch">
+                                <i class="fas fa-font" aria-hidden="true"></i>
+                                Describe it
+                            </label>
+                            <input type="text" class="search-input" id="textSearch"
+                                   placeholder="e.g. black ribbed beanie" maxlength="500" autocomplete="off">
+                        </div>
+
+                        <div class="divider-text">and / or</div>
+
+                        <div class="search-method">
+                            <span class="search-method-label">
+                                <i class="fas fa-image" aria-hidden="true"></i>
+                                Show a photo
+                            </span>
+                            <input type="file" id="imageUpload" class="file-input"
+                                   accept="image/jpeg,image/png,image/webp">
+                            <div class="upload-area" id="uploadArea" role="button" tabindex="0"
+                                 aria-label="Upload a photo">
+                                <i class="fas fa-cloud-upload-alt" aria-hidden="true"></i>
+                                <p>Click or drop a photo here</p>
+                                <small>JPEG, PNG or WebP, up to 10 MB</small>
+                            </div>
+                            <div class="image-preview" id="imagePreview" hidden>
+                                <img id="previewImg" src="" alt="Your photo">
+                                <button class="remove-image" id="removeImage" type="button" aria-label="Remove photo">
+                                    <i class="fas fa-times" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Shown only when both words and a photo are given -->
+                        <div class="hybrid-settings" id="hybridSettings" hidden>
+                            <div class="settings-header">
+                                <i class="fas fa-sliders-h" aria-hidden="true"></i>
+                                Photo vs. words
+                            </div>
+                            <div class="setting-item">
+                                <label class="setting-label" for="imageWeight">
+                                    Balance
+                                    <span class="setting-value" id="imageWeightValue"></span>
+                                </label>
+                                <input type="range" class="slider" id="imageWeight" min="0" max="1" step="0.1">
+                            </div>
+                        </div>
+
+                        <button class="search-btn" id="searchBtn" type="button" disabled>
+                            <i class="fas fa-search" aria-hidden="true"></i>
+                            <span class="search-btn-label">Search products</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Department: filters the search itself -->
+                <div class="filter-section">
+                    <button class="filter-section-header active" type="button" data-section="department">
+                        <span>Department</span>
+                        <i class="fas fa-chevron-down" aria-hidden="true"></i>
+                    </button>
+                    <div class="filter-section-content show" id="departmentSection">
+                        <div class="category-pills" id="departmentPills"></div>
+                    </div>
+                </div>
+
+                <!-- Category: narrows the current results -->
+                <div class="filter-section">
+                    <button class="filter-section-header" type="button" data-section="category">
+                        <span>Category</span>
+                        <i class="fas fa-chevron-down" aria-hidden="true"></i>
+                    </button>
+                    <div class="filter-section-content" id="categorySection">
+                        <p class="filter-hint" id="categoryHint">Search first; the categories of the results appear here.</p>
+                        <div class="facet-list" id="categoryFacets"></div>
+                    </div>
+                </div>
+            </aside>
+
+            <section class="products-section" aria-live="polite">
+
+                <div class="results-header" id="resultsHeader" hidden>
+                    <div class="results-info">
+                        <h2 class="results-count" id="resultsCount"></h2>
+                        <div class="results-meta">
+                            <span class="meta-badge" id="searchModeBadge"></span>
+                            <span class="meta-text" id="searchQuery"></span>
+                        </div>
+                        <p class="results-notice" id="resultsNotice" hidden>
+                            Smart ordering is unavailable right now; results are in a simpler order.
+                        </p>
+                    </div>
+                    <div class="sort-container">
+                        <label class="sort-label" for="sortSelect">Sort by</label>
+                        <select class="sort-select" id="sortSelect"></select>
+                    </div>
+                </div>
+
+                <div class="products-grid" id="productsGrid"></div>
+
+                <div class="empty-state" id="emptyState">
+                    <div class="empty-icon"><i class="fas fa-search" aria-hidden="true"></i></div>
+                    <h3 class="empty-title">Start your search</h3>
+                    <p class="empty-text">Describe what you are looking for, show a photo, or both.</p>
+                </div>
+
+                <div class="no-results" id="noResults" hidden>
+                    <div class="no-results-icon"><i class="fas fa-box-open" aria-hidden="true"></i></div>
+                    <h3 class="no-results-title">No products found</h3>
+                    <p class="no-results-text">Try other words, another department, or fewer categories.</p>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <div class="toast" id="toast" role="status">
+        <i class="toast-icon fas fa-check-circle" aria-hidden="true"></i>
+        <span class="toast-message"></span>
+    </div>
+
+    <script type="module" src="js/shop/main.js"></script>
+</body>
+</html>

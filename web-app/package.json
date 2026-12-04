@@ -1,0 +1,9 @@
+{
+  "name": "valemart-web-app",
+  "private": true,
+  "description": "Static web app; no build step and no runtime dependencies. This file only marks js/ as ES modules for Node's test runner.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test ../tests/web/"
+  }
+}

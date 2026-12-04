@@ -80,3 +80,30 @@ def test_container_closed_on_shutdown(fake_tools):
         pass
     with pytest.raises(ServiceNotReady):
         container.executor.submit(print)
+
+
+def test_web_app_is_served_at_root_without_shadowing_the_api(fake_tools, tmp_path):
+    from fastapi.testclient import TestClient
+
+    from app.app_factory import create_app
+    from app.bootstrap.services import build_container
+    from app.core.config import AppConfig
+
+    (tmp_path / "index.html").write_text("<h1>Vale Mart</h1>", encoding="utf-8")
+    app = create_app(build_container(fake_tools, AppConfig()), web_app_dir=tmp_path)
+    with TestClient(app) as client:
+        assert client.get("/").text == "<h1>Vale Mart</h1>"
+        assert client.get(f"{PREFIX}/health/live").json() == {"status": "ok"}
+        assert client.get("/missing.js").status_code == 404
+
+
+def test_api_only_without_a_web_app(fake_tools, tmp_path):
+    from fastapi.testclient import TestClient
+
+    from app.app_factory import create_app
+    from app.bootstrap.services import build_container
+    from app.core.config import AppConfig
+
+    app = create_app(build_container(fake_tools, AppConfig()), web_app_dir=tmp_path / "none")
+    with TestClient(app) as client:
+        assert client.get("/").status_code == 404

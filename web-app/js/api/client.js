@@ -4,46 +4,49 @@
  */
 
 /**
- * Append the optional search filters to a form.
+ * Append the optional fields that are set (skips undefined, null and '').
  * @param {FormData} form
- * @param {{department?: string, category?: string}} filters
+ * @param {Record<string, unknown>} fields
  */
-function appendFilters(form, { department, category } = {}) {
-    if (department) form.append('department', department);
-    if (category) form.append('category', category);
+function appendSet(form, fields) {
+    for (const [name, value] of Object.entries(fields)) {
+        if (value !== undefined && value !== null && value !== '') form.append(name, String(value));
+    }
 }
 
 /** @param {ReturnType<import('./http.js').createHttp>} http */
 export function createApiClient(http) {
     return {
-        /** POST /search/text */
-        searchText({ query, topK, department, category }) {
+        /** POST /search/text: words; top 50 candidates, reranked unless `rerank` is false. */
+        searchText({ query, topK, department, category, rerank = true }) {
             return http.postJson('/search/text', {
                 query,
                 top_k: topK,
                 department: department || null,
                 category: category || null,
+                rerank,
             });
         },
 
-        /** POST /search/image (multipart) */
-        searchImage({ image, topK, department, category }) {
+        /** POST /search/image (multipart): a photo; with `textQuery`, photo and words. */
+        searchImage({ image, textQuery, imageWeight, rerank, topK, department, category }) {
             const form = new FormData();
             form.append('file', image);
-            form.append('top_k', String(topK));
-            appendFilters(form, { department, category });
+            const words = textQuery?.trim();
+            appendSet(form, {
+                text_query: words,
+                image_weight: words ? imageWeight : undefined,
+                rerank: words ? rerank : undefined,
+                top_k: topK,
+                department,
+                category,
+            });
             return http.postForm('/search/image', form);
         },
 
-        /** POST /search/hybrid (multipart) */
-        searchHybrid({ image, query, imageWeight, topK, department, category }) {
-            const form = new FormData();
-            form.append('file', image);
-            form.append('query', query);
-            form.append('image_weight', String(imageWeight));
-            form.append('top_k', String(topK));
-            appendFilters(form, { department, category });
-            return http.postForm('/search/hybrid', form);
+        /** GET /products: "New in", newest designs first. */
+        getNewIn({ department, limit }) {
+            return http.get('/products', { department, limit });
         },
 
         /** GET /products/{id} */
@@ -51,14 +54,9 @@ export function createApiClient(http) {
             return http.get(`/products/${encodeURIComponent(productId)}`);
         },
 
-        /** GET /products/{id}/recommendations */
-        getRecommendations(productId, topK) {
-            return http.get(`/products/${encodeURIComponent(productId)}/recommendations`, { top_k: topK });
-        },
-
-        /** GET /departments */
-        getDepartments() {
-            return http.get('/departments');
+        /** GET /products/{id}/recommendations: `image` "Looks like this", `text` "You may also like". */
+        getRecommendations(productId, source, topK) {
+            return http.get(`/products/${encodeURIComponent(productId)}/recommendations`, { source, top_k: topK });
         },
     };
 }

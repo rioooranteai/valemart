@@ -1,5 +1,5 @@
 /**
- * Category facets: narrow the current results by product type, without a new search.
+ * Category facets: the product types present in a result list.
  */
 
 /**
@@ -15,13 +15,4 @@ export function categoryFacets(products) {
     return [...counts]
         .map(([value, count]) => ({ value, count }))
         .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
-}
-
-/**
- * Keep products whose category is selected; an empty selection keeps everything.
- * @param {import('./product.js').Product[]} products
- * @param {Set<string>} selected
- */
-export function filterByCategories(products, selected) {
-    return selected.size === 0 ? products : products.filter((p) => selected.has(p.category));
 }

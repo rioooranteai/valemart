@@ -2,41 +2,54 @@
  * Product card, shared by the result grid and the recommendation rows.
  */
 
+import { swatchColour } from '../domain/colours.js';
 import { formatPrice } from '../domain/pricing.js';
 import { productHref } from '../domain/product.js';
 import { h } from './dom.js';
 
-function imagePlaceholder() {
-    return h('div', { class: 'product-image-placeholder' }, [
-        h('i', { class: 'fas fa-image', 'aria-hidden': 'true' }),
-        h('span', { text: 'Image unavailable' }),
-    ]);
+function photo(product) {
+    const image = h('img', { src: product.imageUrl, alt: product.name, loading: 'lazy', decoding: 'async' });
+    image.addEventListener('error', () => {
+        image.replaceWith(h('span', { class: 'placeholder', text: 'Image unavailable' }));
+    }, { once: true });
+    return image;
 }
 
-function productImage(product) {
-    const image = h('img', {
-        src: product.imageUrl,
-        alt: product.name,
-        class: 'product-image',
-        loading: 'lazy',
-        decoding: 'async',
+function heart(product, saved) {
+    const button = h('button', { type: 'button', class: 'card-heart', 'aria-label': `Favourite ${product.name}` }, [
+        h('i', { class: 'fa-regular fa-heart', 'aria-hidden': 'true' }),
+    ]);
+    const draw = () => button.setAttribute('aria-pressed', String(saved.isFavourite(product.id)));
+    button.addEventListener('click', (event) => {
+        event.preventDefault(); // the card is a link; the heart is not
+        saved.toggleFavourite(product.id);
+        draw();
     });
-    image.addEventListener('error', () => image.replaceWith(imagePlaceholder()), { once: true });
-    return image;
+    draw();
+    return button;
 }
 
 /**
  * @param {import('../domain/product.js').Product} product
+ * @param {object} options
+ * @param {ReturnType<import('./saved.js').createSaved>} options.saved
+ * @param {boolean} [options.bestMatch] Show the "Best match" badge.
  * @returns {HTMLElement} A link to the product page.
  */
-export function productCard(product) {
+export function productCard(product, { saved, bestMatch = false }) {
     return h('a', { class: 'product-card', href: productHref(product.id), dataset: { productId: product.id } }, [
-        h('div', { class: 'product-image-container' }, [productImage(product)]),
-        h('div', { class: 'product-info' }, [
-            h('p', { class: 'product-card-category', text: product.category }),
-            h('h3', { class: 'product-title', text: product.name }),
-            h('p', { class: 'product-colour', text: product.colour }),
-            h('div', { class: 'product-price', text: formatPrice(product.price) }),
+        h('div', { class: 'card-photo' }, [
+            photo(product),
+            bestMatch && h('span', { class: 'badge-best', text: 'Best match' }),
+            heart(product, saved),
+        ]),
+        h('div', { class: 'card-info' }, [
+            h('p', { class: 'card-name', text: product.name }),
+            h('p', { class: 'card-price', text: formatPrice(product.price) }),
+            product.colour && h('p', { class: 'card-colour' }, [
+                h('span', { class: 'colour-dot', style: `background:${swatchColour(product.colour)}` }),
+                product.colour,
+            ]),
         ]),
     ]);
 }

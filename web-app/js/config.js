@@ -13,14 +13,22 @@ const meta = typeof document !== 'undefined'
 /** Base URL of the Vale Mart API (no trailing slash). */
 export const API_BASE = (meta?.content || '/api/v1').replace(/\/$/, '');
 
-/** Results per search. */
+/** Products per grid: "New in" and every search (3 rows of 8). */
 export const SEARCH_TOP_K = 24;
 
 /** Products per recommendation row on the product page. */
-export const RECOMMENDATION_COUNT = 6;
+export const RECOMMENDATION_COUNT = 5;
 
 /** Default weight of the photo in a photo + words search (the API default too). */
-export const DEFAULT_IMAGE_WEIGHT = 0.7;
+export const DEFAULT_IMAGE_WEIGHT = 0.5;
+
+/** Example searches under the search bar. */
+export const EXAMPLE_QUERIES = Object.freeze([
+    'black ribbed beanie',
+    'floral summer dress',
+    'denim jacket for men',
+    'white sneakers',
+]);
 
 /** Upload limits, mirrored from the API so the user hears about them before uploading. */
 export const UPLOAD_LIMITS = Object.freeze({

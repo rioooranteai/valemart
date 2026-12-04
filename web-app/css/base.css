@@ -1,0 +1,81 @@
+/* Vale Mart: tokens, reset, buttons, toast. Shared by every page. */
+
+:root {
+    --ink: #111;
+    --ink-soft: #555;
+    --ink-faint: #8a8a8a;
+    --line: #e5e5e5;
+    --surface: #fff;
+    --surface-muted: #f6f6f4;
+    --photo-bg: #efefed;
+    --accent: #111;
+    --danger: #b42318;
+    --radius: 2px;
+    --page-width: 1180px;
+    --font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+    margin: 0;
+    font-family: var(--font);
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--ink);
+    background: var(--surface);
+    -webkit-font-smoothing: antialiased;
+}
+
+a { color: inherit; text-decoration: none; }
+img { display: block; max-width: 100%; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; background: none; border: 0; padding: 0; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+.announcement {
+    background: var(--ink);
+    color: #fff;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 7px 16px;
+}
+
+.button-primary, .button-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 20px;
+    font-weight: 600;
+    border-radius: var(--radius);
+}
+.button-primary { background: var(--ink); color: #fff; }
+.button-primary:hover { background: #333; }
+.button-secondary { border: 1px solid var(--ink); background: var(--surface); }
+
+.icon-button { width: 36px; height: 36px; display: inline-grid; place-items: center; }
+
+.toast {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    transform: translate(-50%, 200%);
+    visibility: hidden;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    max-width: min(92vw, 520px);
+    padding: 12px 18px;
+    background: var(--ink);
+    color: #fff;
+    border-radius: var(--radius);
+    font-size: 13px;
+    transition: transform 0.25s ease, visibility 0s linear 0.25s;
+    z-index: 100;
+}
+.toast.show { transform: translate(-50%, 0); visibility: visible; transition: transform 0.25s ease; }
+.toast.error .toast-icon { color: #ff8a80; }

@@ -37,31 +37,48 @@ test('network failure becomes NETWORK_ERROR', async () => {
     await assert.rejects(http.get('/departments'), (e) => e.code === 'NETWORK_ERROR' && e.status === 0);
 });
 
-test('text search posts JSON to the v1 endpoint', async () => {
+test('text search posts JSON to the v1 endpoint, reranked by default', async () => {
     const { calls, fetchImpl } = fakeFetch(200, { results: [] });
     const api = createApiClient(createHttp('/api/v1', fetchImpl));
     await api.searchText({ query: 'black beanie', topK: 24, department: 'men' });
     assert.equal(calls[0].url, '/api/v1/search/text');
     assert.equal(calls[0].init.method, 'POST');
-    assert.deepEqual(JSON.parse(calls[0].init.body), { query: 'black beanie', top_k: 24, department: 'men', category: null });
+    assert.deepEqual(JSON.parse(calls[0].init.body), {
+        query: 'black beanie', top_k: 24, department: 'men', category: null, rerank: true,
+    });
 });
 
-test('hybrid search sends multipart fields', async () => {
+test('photo + words go to /search/image with text_query, weight and rerank', async () => {
     const { calls, fetchImpl } = fakeFetch(200, { results: [] });
     const api = createApiClient(createHttp('/api/v1', fetchImpl));
     const image = new Blob(['x'], { type: 'image/jpeg' });
-    await api.searchHybrid({ image, query: 'in black', imageWeight: 0.6, topK: 24, department: '' });
+    await api.searchImage({ image, textQuery: ' in black ', imageWeight: 0.4, rerank: false, topK: 24, department: '' });
     const form = calls[0].init.body;
-    assert.equal(calls[0].url, '/api/v1/search/hybrid');
-    assert.equal(form.get('query'), 'in black');
-    assert.equal(form.get('image_weight'), '0.6');
+    assert.equal(calls[0].url, '/api/v1/search/image');
+    assert.equal(form.get('text_query'), 'in black');
+    assert.equal(form.get('image_weight'), '0.4');
+    assert.equal(form.get('rerank'), 'false');
     assert.equal(form.has('department'), false);
 });
 
-test('recommendations encode the id and pass top_k', async () => {
+test('a photo alone sends no words settings', async () => {
     const { calls, fetchImpl } = fakeFetch(200, { results: [] });
-    await createApiClient(createHttp('/api/v1', fetchImpl)).getRecommendations('0111586001', 6);
-    assert.equal(calls[0].url, '/api/v1/products/0111586001/recommendations?top_k=6');
+    const api = createApiClient(createHttp('/api/v1', fetchImpl));
+    await api.searchImage({ image: new Blob(['x']), textQuery: '', imageWeight: 0.5, rerank: true, topK: 24 });
+    const form = calls[0].init.body;
+    assert.deepEqual([...form.keys()].sort(), ['file', 'top_k']);
+});
+
+test('recommendations pass the source and top_k', async () => {
+    const { calls, fetchImpl } = fakeFetch(200, { results: [] });
+    await createApiClient(createHttp('/api/v1', fetchImpl)).getRecommendations('0111586001', 'text', 5);
+    assert.equal(calls[0].url, '/api/v1/products/0111586001/recommendations?source=text&top_k=5');
+});
+
+test('New in skips an empty department', async () => {
+    const { calls, fetchImpl } = fakeFetch(200, { results: [] });
+    await createApiClient(createHttp('/api/v1', fetchImpl)).getNewIn({ department: '', limit: 24 });
+    assert.equal(calls[0].url, '/api/v1/products?limit=24');
 });
 
 test('API errors are thrown, not returned', async () => {

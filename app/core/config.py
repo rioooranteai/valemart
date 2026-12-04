@@ -136,6 +136,8 @@ class AppConfig:
     DEFAULT_IMAGE_WEIGHT: float = 0.5
     # Products per recommendation row on a product page.
     DEFAULT_RECOMMENDATIONS: int = 5
+    # A row of five shows five different designs (as on the portfolio's product page).
+    MAX_COLOURWAYS_PER_RECOMMENDATION: int = 1
     # Longest accepted text query, in characters.
     MAX_QUERY_CHARS: int = 500
 

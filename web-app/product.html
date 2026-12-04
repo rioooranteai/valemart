@@ -7,142 +7,125 @@
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 
-    <link rel="stylesheet" href="css/main.css">
-    <link rel="stylesheet" href="css/shop.css">
+    <link rel="stylesheet" href="css/base.css">
+    <link rel="stylesheet" href="css/header.css">
+    <link rel="stylesheet" href="css/card.css">
     <link rel="stylesheet" href="css/product.css">
-    <link rel="stylesheet" href="css/components.css">
 </head>
 <body>
+    <div class="announcement">Free delivery over $50 and free returns within 30 days</div>
 
-    <header class="header">
-        <nav class="navbar">
-            <div class="nav-left">
-                <a href="index.html" class="nav-link active">Shop</a>
-            </div>
-            <div class="nav-center">
-                <a href="index.html" class="logo">
-                    <div class="logo-circle">
-                        <svg viewBox="0 0 100 100" width="40" height="40" aria-hidden="true">
-                            <circle cx="50" cy="50" r="45" fill="none" stroke="currentColor" stroke-width="2"/>
-                            <path d="M 30 50 L 50 30 L 70 50 L 50 70 Z" fill="currentColor"/>
-                        </svg>
-                    </div>
-                    <span class="logo-text">VALE MART</span>
-                </a>
-            </div>
-            <div class="nav-right">
-                <button class="cart-btn" type="button" aria-label="Bag">
-                    <i class="fas fa-shopping-bag" aria-hidden="true"></i>
-                    <span class="cart-count">0</span>
-                </button>
+    <header class="site-header">
+        <nav class="navbar" aria-label="Main">
+            <a href="index.html" class="logo" aria-label="Vale Mart home">
+                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                    <circle cx="12" cy="12" r="10.5" fill="none" stroke="currentColor" stroke-width="1.6"/>
+                    <path d="M12 7.5 16.5 12 12 16.5 7.5 12Z" fill="currentColor"/>
+                </svg>
+                <span>VALE MART</span>
+            </a>
+            <ul class="nav-links" id="navLinks">
+                <li><a href="index.html" data-department="">New in</a></li>
+                <li><a href="index.html?department=women" data-department="women">Women</a></li>
+                <li><a href="index.html?department=men" data-department="men">Men</a></li>
+                <li><a href="index.html?department=teens" data-department="teens">Teens</a></li>
+                <li><a href="index.html?department=kids" data-department="kids">Kids</a></li>
+                <li><a href="index.html?department=sport" data-department="sport">Sport</a></li>
+            </ul>
+            <div class="nav-actions">
+                <form class="nav-search" action="index.html" role="search">
+                    <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                    <input type="search" name="q" placeholder="Search" aria-label="Search" maxlength="500">
+                </form>
+                <a href="#" class="nav-action"><i class="fa-regular fa-user" aria-hidden="true"></i>Sign in</a>
+                <a href="#" class="nav-action"><i class="fa-regular fa-heart" aria-hidden="true"></i>Favourites</a>
+                <a href="#" class="nav-action"><i class="fa-solid fa-bag-shopping" aria-hidden="true"></i>Bag
+                    <span class="bag-count" id="bagCount">0</span></a>
             </div>
         </nav>
     </header>
 
-    <main class="main-content">
-
+    <main class="product-page">
         <nav class="breadcrumb" aria-label="Breadcrumb">
-            <a href="index.html" class="breadcrumb-link">Shop</a>
-            <span class="breadcrumb-sep"><i class="fas fa-chevron-right" aria-hidden="true"></i></span>
+            <a href="index.html">Home</a><span>/</span>
+            <a href="index.html" id="breadcrumbDepartment" hidden></a><span id="breadcrumbSep" hidden>/</span>
             <span class="breadcrumb-current" id="breadcrumbTitle">Loading…</span>
         </nav>
 
-        <div class="product-detail-skeleton" id="productSkeleton">
-            <div class="skeleton-image"></div>
-            <div class="skeleton-info">
-                <div class="skeleton-line wide"></div>
-                <div class="skeleton-line medium"></div>
-                <div class="skeleton-line short"></div>
-                <div class="skeleton-line wide"></div>
-                <div class="skeleton-line medium"></div>
-            </div>
-        </div>
-
         <div class="product-error" id="productError" hidden>
-            <div class="no-results-icon"><i class="fas fa-box-open" aria-hidden="true"></i></div>
-            <h1 class="no-results-title">Product not available</h1>
+            <h1>Product not available</h1>
             <p class="product-error-text"></p>
-            <a class="btn-add-cart" href="index.html">Back to the shop</a>
+            <a class="button-primary" href="index.html">Back to the shop</a>
         </div>
 
-        <div class="product-detail" id="productDetail" hidden>
+        <div class="product-detail" id="productDetail" aria-busy="true">
             <div class="product-gallery">
-                <div class="main-image-container">
-                    <img id="mainImage" src="" alt="" class="main-image">
-                    <div class="image-placeholder" id="imagePlaceholder" hidden>
-                        <i class="fas fa-image" aria-hidden="true"></i>
-                        <span>Image unavailable</span>
-                    </div>
-                </div>
+                <img id="mainImage" class="main-image" src="" alt="">
             </div>
 
-            <div class="product-info-panel">
-                <div class="product-meta-top">
-                    <span class="product-category" id="detailCategory"></span>
+            <div class="product-panel">
+                <p class="product-type" id="productType"></p>
+                <h1 class="product-name" id="productName"></h1>
+                <p class="product-price" id="productPrice"></p>
+                <p class="product-rating" id="productRating"></p>
+
+                <div class="option-block">
+                    <p class="option-label">Colour <span id="colourName"></span></p>
+                    <span class="swatch selected" id="colourSwatch"></span>
                 </div>
 
-                <h1 class="product-name" id="detailTitle"></h1>
-
-                <div class="product-price-row">
-                    <span class="detail-price" id="detailPrice"></span>
-                    <span class="price-note">Demo price</span>
+                <div class="option-block">
+                    <p class="option-label option-row">Size <a href="#" class="size-guide">Size guide</a></p>
+                    <div class="sizes" id="sizes" role="radiogroup" aria-label="Size"></div>
                 </div>
 
-                <div class="product-description-section">
-                    <h2 class="section-label">Description</h2>
-                    <p class="product-description" id="detailDescription"></p>
+                <div class="buy-row">
+                    <button type="button" class="button-primary add-to-bag" id="addToBag">Add to bag</button>
+                    <button type="button" class="favourite-button" id="favouriteButton" aria-pressed="false"
+                            aria-label="Add to favourites"><i class="fa-regular fa-heart" aria-hidden="true"></i></button>
                 </div>
 
-                <div class="product-meta-section">
-                    <div class="meta-row"><span class="meta-label">Category</span><span class="meta-value" id="metaCategory"></span></div>
-                    <div class="meta-row"><span class="meta-label">Colour</span><span class="meta-value" id="metaColour"></span></div>
-                    <div class="meta-row"><span class="meta-label">Department</span><span class="meta-value" id="metaDepartment"></span></div>
-                    <div class="meta-row"><span class="meta-label">Group</span><span class="meta-value" id="metaGroup"></span></div>
-                    <div class="meta-row"><span class="meta-label">Article</span><span class="meta-value" id="metaArticle"></span></div>
-                </div>
+                <ul class="delivery-box">
+                    <li><i class="fa-solid fa-truck" aria-hidden="true"></i><span><strong>In stock</strong>, ships in 1 to 3 days</span></li>
+                    <li><i class="fa-solid fa-rotate-left" aria-hidden="true"></i>Free returns within 30 days</li>
+                </ul>
 
-                <div class="product-actions">
-                    <button class="btn-add-cart" id="btnAddCart" type="button">
-                        <i class="fas fa-shopping-bag" aria-hidden="true"></i>
-                        Add to bag
-                    </button>
-                    <button class="btn-wishlist" id="btnWishlist" type="button" aria-label="Wishlist" aria-pressed="false">
-                        <i class="far fa-heart" aria-hidden="true"></i>
-                    </button>
+                <div class="accordion" id="accordion">
+                    <details open>
+                        <summary>Description</summary>
+                        <p id="productDescription"></p>
+                    </details>
+                    <details>
+                        <summary>Details</summary>
+                        <dl class="details-list" id="detailsList"></dl>
+                    </details>
+                    <details>
+                        <summary>Delivery and returns</summary>
+                        <p>Standard delivery in 1 to 3 working days, free on orders over $50. Return any
+                            item within 30 days, free of charge.</p>
+                    </details>
                 </div>
             </div>
         </div>
 
-        <section class="recommendations-section" id="recommendationsSection" hidden>
-            <div class="rec-block" id="recImageBlock">
-                <div class="rec-header">
-                    <h2 class="rec-title">Looks similar</h2>
-                    <span class="rec-badge image">Photo match</span>
-                </div>
-                <div class="rec-grid" id="recImageGrid"></div>
+        <section class="rec-row" id="recImage" hidden>
+            <div class="rec-header">
+                <h2>Looks like this</h2>
+                <span class="rec-chip"><i class="fa-regular fa-image" aria-hidden="true"></i>Visual match, SigLIP 2</span>
             </div>
-            <div class="rec-block" id="recTextBlock">
-                <div class="rec-header">
-                    <h2 class="rec-title">Related by description</h2>
-                    <span class="rec-badge text">Words match</span>
-                </div>
-                <div class="rec-grid" id="recTextGrid"></div>
-            </div>
+            <div class="rec-grid" id="recImageGrid"></div>
         </section>
 
-        <div class="rec-skeleton" id="recSkeleton" hidden>
-            <div class="skeleton-line medium rec-skeleton-title"></div>
-            <div class="rec-skeleton-grid">
-                <div class="skeleton-card"></div>
-                <div class="skeleton-card"></div>
-                <div class="skeleton-card"></div>
-                <div class="skeleton-card"></div>
-                <div class="skeleton-card"></div>
+        <section class="rec-row" id="recText" hidden>
+            <div class="rec-header">
+                <h2>You may also like</h2>
+                <span class="rec-chip"><i class="fa-solid fa-align-left" aria-hidden="true"></i>Similar description, BGE-M3</span>
             </div>
-        </div>
+            <div class="rec-grid" id="recTextGrid"></div>
+        </section>
     </main>
 
     <div class="toast" id="toast" role="status">

@@ -7,15 +7,20 @@ import { createHttp } from '../api/http.js';
 import { API_BASE } from '../config.js';
 import { productFromDetail } from '../domain/product.js';
 import { byId } from '../ui/dom.js';
+import { setupBagCounter } from '../ui/header.js';
+import { createSaved } from '../ui/saved.js';
 import { createToast, errorMessage } from '../ui/toast.js';
-import { renderProduct, setupActions } from './product-view.js';
+import { renderProduct } from './product-view.js';
+import { setupPurchase } from './purchase.js';
 import { loadRecommendations } from './recommendations.js';
 
 const api = createApiClient(createHttp(API_BASE));
 const toast = createToast(byId('toast'));
+const saved = createSaved();
+setupBagCounter(saved);
 
 function showNotFound(message) {
-    byId('productSkeleton').hidden = true;
+    byId('productDetail').hidden = true;
     byId('breadcrumbTitle').textContent = 'Not found';
     const box = byId('productError');
     box.querySelector('.product-error-text').textContent = message;
@@ -36,8 +41,8 @@ async function main() {
         return;
     }
     renderProduct(product);
-    setupActions(toast, product.name);
-    await loadRecommendations({ api, apiBase: API_BASE }, product);
+    setupPurchase(product, saved, toast);
+    await loadRecommendations({ api, apiBase: API_BASE, saved }, product.id);
 }
 
 main();

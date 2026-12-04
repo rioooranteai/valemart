@@ -48,7 +48,7 @@ def build_container(tools: Tools, config: AppConfig) -> Container:
             tools.image_index,
             tools.text_index,
             max_results=config.MAX_TOP_K,
-            max_per_design=config.MAX_COLOURWAYS_PER_DESIGN,
+            max_per_design=config.MAX_COLOURWAYS_PER_RECOMMENDATION,
         ),
         products=ProductService(tools.text_index, tools.image_store),
         new_in=NewInService(

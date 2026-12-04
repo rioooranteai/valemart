@@ -37,13 +37,15 @@
 
 | Mode | Input | Pipeline |
 |---|---|---|
-| **Words** | "black ribbed beanie" | BGE-M3 → text index (30 candidates) → reranker |
-| **Photo** | an image | SigLIP 2 → image index (50 candidates) |
-| **Photo + words** | image + "in black" | both branches in parallel → weighted RRF |
+| **Words** | "black ribbed beanie" | BGE-M3 → text index (top 50) → bge-reranker-v2-m3 |
+| **Photo** | an image (upload, drop or Ctrl+V) | SigLIP 2 → image index (top 50) |
+| **Photo + words** | image + "black" | both branches at once → weighted RRF (slider, Rerank box) |
 
-Plus a product page with **"Looks similar"** (the product's own stored image vector as the
-query, so no model runs) and **"Related by description"**, department filters (Women, Men,
-Teens, Kids, Sport) applied inside the vector search, and category facets over the results.
+Every list keeps **at most two colourways of a design**, then the **top 24**. Department
+and category filters apply inside Pinecone. Before any search the shop shows **New in**
+(the newest designs). A product page has two rows, both queried with the product's own
+stored vectors (no model runs), never showing the product or its other colourways:
+**"Looks like this"** (image index) and **"You may also like"** (text index).
 
 ---
 
@@ -137,15 +139,15 @@ sequenceDiagram
     participant S as SearchService
     participant I as Image branch
     participant T as Text branch
-    C->>A: POST /api/v1/search/hybrid (photo, "in black", weight 0.7)
+    C->>A: POST /api/v1/search/image (photo, text_query "black", weight 0.5)
     A->>A: check type, size, pixels; decode
     A->>S: search_hybrid
     par photo
         S->>I: SigLIP 2 → image index (50)
     and words
-        S->>T: BGE-M3 → text index (30) → reranker
+        S->>T: BGE-M3 → text index (50) → bge-reranker-v2-m3
     end
-    S->>S: weighted RRF, one hit per product
+    S->>S: weighted RRF, ≤ 2 colourways per design, top 24
     S-->>C: products + per-stage timings
 ```
 
@@ -156,7 +158,7 @@ different scales, so the hybrid mode fuses *positions* instead:
 score(p) = α / (60 + rank_photo(p))  +  (1 − α) / (60 + rank_words(p))
 ```
 
-`α` is the "photo vs. words" slider (default 0.7). A product found by both branches rises
+`α` is the "More photo / More words" slider (default 0.5). A product found by both branches rises
 to the top.
 
 **Degradation.** If the reranker is down, text results keep the vector order and the
@@ -171,11 +173,11 @@ All endpoints are under `/api/v1`. Interactive docs: `/docs`.
 
 | Method | Path | Purpose |
 |---|---|---|
-| `POST` | `/search/text` | JSON `{query, top_k?, department?, category?}` |
-| `POST` | `/search/image` | multipart `file`, `top_k?`, `department?`, `category?` |
-| `POST` | `/search/hybrid` | multipart `file`, `query`, `image_weight?` (0 to 1), `top_k?`, filters |
+| `POST` | `/search/text` | JSON `{query, top_k?, department?, category?, rerank?}` |
+| `POST` | `/search/image` | multipart `file`, `top_k?`, `department?`, `category?`; add `text_query`, `image_weight?` (0 to 1), `rerank?` for photo + words |
+| `GET` | `/products?department=&limit=` | New in: newest designs first |
 | `GET` | `/products/{id}` | product details |
-| `GET` | `/products/{id}/recommendations?top_k=` | visually similar products |
+| `GET` | `/products/{id}/recommendations?source=image\|text&top_k=` | "Looks like this" / "You may also like" |
 | `GET` | `/departments` | navigation (slug → H&M index group) |
 | `GET` | `/images/{id}` | product photo (cached for a day) |
 | `GET` | `/health/live` | process is up |
@@ -232,7 +234,7 @@ devtools/                   # offline: never imported by app/
 
 web-app/                    # static shop, no build step
 ├── index.html · product.html · css/
-└── js/  api/ · domain/ · ui/ · shop/ · product/     (24 modules, none over 80 lines)
+└── js/  api/ · domain/ · ui/ · shop/ · product/     (33 modules, none over 85 lines)
 
 tests/
 ├── fakes.py                # in-memory tools implementing the contracts
@@ -332,15 +334,17 @@ and CORS stays closed by default.
 
 ## Known limitations
 
-- **Demo prices.** The H&M dataset has no list prices; the shop shows a stable demo price
-  per design, labelled as such.
+- **Demo shop data.** The H&M dataset has no prices, ratings, sizes or stock. The shop
+  shows stable demo values derived from the design code; bag and favourites live in the
+  browser only.
 - **Image index parity.** The image index was built by an earlier pipeline that could not
   be recovered. Re-encoding a catalogue photo gives cosine about 0.975 to its stored vector
   (a photo still finds its own product first). Text vectors are reproduced exactly.
   Rebuilding the image index with `devtools.build_index --recreate --confirm
   fashion-image-768 --only image` makes it exact.
-- **Reranker.** Text reranking uses Pinecone's hosted `pinecone-rerank-v0` (30
-  candidates); a self-hosted `bge-reranker-v2-m3` is planned.
+- **Photo + a colour word.** As stated in the portfolio, RRF pulls in the colour but can
+  lose the item type; the planned fix is to let the words reorder the photo's own
+  candidates.
 
 ---
 

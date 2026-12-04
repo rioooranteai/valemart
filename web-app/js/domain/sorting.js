@@ -4,7 +4,7 @@
 
 /** Sort keys offered by the results header, in display order. */
 export const SORT_OPTIONS = Object.freeze([
-    { key: 'relevance', label: 'Relevance' },
+    { key: 'relevance', label: 'Best match' },
     { key: 'price-asc', label: 'Price: low to high' },
     { key: 'price-desc', label: 'Price: high to low' },
     { key: 'name', label: 'Name: A to Z' },

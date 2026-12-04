@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { categoryFacets, filterByCategories } from '../../web-app/js/domain/facets.js';
+import { swatchColour } from '../../web-app/js/domain/colours.js';
+import { demoRating, sizesFor } from '../../web-app/js/domain/demo-details.js';
+import { departmentByIndexGroup, departmentBySlug } from '../../web-app/js/domain/departments.js';
+import { categoryFacets } from '../../web-app/js/domain/facets.js';
 import { demoPrice, formatPrice } from '../../web-app/js/domain/pricing.js';
 import { productFromDetail, productFromHit, productHref, resolveUrl } from '../../web-app/js/domain/product.js';
-import { sortProducts } from '../../web-app/js/domain/sorting.js';
+import { SORT_OPTIONS, sortProducts } from '../../web-app/js/domain/sorting.js';
 
 const card = (id, extra = {}) => ({
     product_id: id, product_code: id.slice(0, 7), name: `Name ${id}`, category: 'Hoodie',
@@ -34,13 +37,36 @@ test('product links are encoded', () => {
     assert.equal(productHref('a&b'), 'product.html?id=a%26b');
 });
 
-test('demo price is stable, in range, shared by colourways', () => {
+test('demo price: stable whole dollars, shared by colourways', () => {
     const price = demoPrice('0111586');
     assert.equal(price, demoPrice('0111586'));
-    assert.ok(price >= 9.99 && price <= 94.99);
+    assert.ok(Number.isInteger(price) && price >= 20 && price <= 95);
     const [a, b] = [productFromHit({ product: card('0111586001'), score: 1 }, ''), productFromHit({ product: card('0111586002'), score: 1 }, '')];
     assert.equal(a.price, b.price);
-    assert.equal(formatPrice(24.9), '€ 24.90');
+    assert.equal(formatPrice(41), '$41.00');
+});
+
+test('demo rating and sizes', () => {
+    const { rating, reviews } = demoRating('0111586');
+    assert.ok(rating >= 3.8 && rating <= 4.9 && reviews >= 12);
+    assert.deepEqual(demoRating('0111586'), { rating, reviews });
+    assert.deepEqual([...sizesFor('Garment Upper body')], ['XS', 'S', 'M', 'L', 'XL']);
+    assert.equal(sizesFor('Shoes')[0], '37');
+    assert.deepEqual([...sizesFor('Accessories')], ['One size']);
+});
+
+test('swatch colours cover H&M colour names', () => {
+    assert.equal(swatchColour('Black'), '#111111');
+    assert.equal(swatchColour('Yellowish Brown'), '#9c6b30');
+    assert.notEqual(swatchColour('Dark Blue'), swatchColour('Light Blue'));
+    assert.match(swatchColour('Other Pink'), /^#[0-9a-f]{6}$/);
+    assert.equal(swatchColour('Unknown'), '#cfcfcf');
+});
+
+test('departments map slugs and index groups', () => {
+    assert.equal(departmentBySlug('kids').indexGroup, 'Baby/Children');
+    assert.equal(departmentByIndexGroup('Menswear').slug, 'men');
+    assert.equal(departmentBySlug('pets'), null);
 });
 
 const products = [
@@ -49,7 +75,8 @@ const products = [
     { id: '3', name: 'Cap', price: 20, category: 'Hat' },
 ];
 
-test('sorting returns a new array and keeps relevance ties stable', () => {
+test('sorting: "Best match" keeps the API order; ties stay stable', () => {
+    assert.equal(SORT_OPTIONS[0].label, 'Best match');
     assert.deepEqual(sortProducts(products, 'price-asc').map((p) => p.id), ['1', '3', '2']);
     assert.deepEqual(sortProducts(products, 'price-desc').map((p) => p.id), ['2', '1', '3']);
     assert.deepEqual(sortProducts(products, 'name').map((p) => p.id), ['2', '1', '3']);
@@ -57,8 +84,6 @@ test('sorting returns a new array and keeps relevance ties stable', () => {
     assert.deepEqual(products.map((p) => p.id), ['1', '2', '3']);
 });
 
-test('category facets count and filter', () => {
+test('category facets count, most frequent first', () => {
     assert.deepEqual(categoryFacets(products), [{ value: 'Hat', count: 2 }, { value: 'Jacket', count: 1 }]);
-    assert.deepEqual(filterByCategories(products, new Set(['Jacket'])).map((p) => p.id), ['2']);
-    assert.equal(filterByCategories(products, new Set()).length, 3);
 });

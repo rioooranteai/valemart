@@ -55,3 +55,15 @@ def test_word_labels():
     # Manual corrections of chance letter matches.
     assert not words["bando"]["similar_to_english"] and words["bando"]["similar_correction"]
     assert not words["sepatu kets"]["similar_to_english"]
+
+
+def test_language_study_scores_strict_and_category():
+    from eval.language_study import _share
+
+    q = {"type": "Sandals", "category": "sandals", "colour": "black", "department": None}
+    top = [["1", "Sandals", "Black", "Ladieswear"], ["2", "Heeled sandals", "Black", "Ladieswear"],
+           ["3", "Sandals", "Dark Blue", "Ladieswear"], ["4", "Sneakers", "Black", "Menswear"]]
+    assert _share(q, top, lenient=False) == 0.1  # only the exact type with the colour
+    assert _share(q, top, lenient=True) == 0.2  # heeled sandals is in the category
+    qb = dict(q, department="Menswear")
+    assert _share(qb, top, lenient=True) == 0.0

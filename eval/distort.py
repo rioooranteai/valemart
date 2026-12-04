@@ -54,6 +54,17 @@ def _blur(image: Image.Image, s: Settings) -> Image.Image:
     return image.filter(ImageFilter.GaussianBlur(s.blur))
 
 
+def apply(image: Image.Image, s: Settings) -> dict[str, Image.Image]:
+    """The photo under every condition of ``CONDITIONS``, from given settings."""
+    return {
+        "none": image,
+        "crop": _crop(image, s),
+        "rotate": _rotate(image, s),
+        "blur": _blur(image, s),
+        "all": _blur(_rotate(_crop(image, s), s), s),
+    }
+
+
 def conditions(image: Image.Image, rng: random.Random) -> dict[str, Image.Image]:
     """The photo under every condition of ``CONDITIONS``, from one draw of settings.
 

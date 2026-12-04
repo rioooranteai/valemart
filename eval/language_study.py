@@ -355,15 +355,19 @@ def report() -> Path:  # noqa: C901, PLR0912, PLR0915 - one linear report
 
     # E4
     words = {(w["kind"], w["id"]): w for w in data["words"]}
-    L += ["## E4. Per word (part A, Indonesian vs English, strict)", ""]
+    L += ["## E4. Per word (part A, strict), each word isolated", "",
+          "A type word is measured on \"sandal black\" (Indonesian type, English colour) against "
+          "\"black sandals\"; a colour word on \"sandals hitam\" (English type, Indonesian colour). The other "
+          "word stays English, so each gap belongs to one word only.", ""]
     for m in done:
         per_type: dict[str, list[tuple[float, float]]] = defaultdict(list)
         per_colour: dict[str, list[tuple[float, float]]] = defaultdict(list)
         for q in by_part["A"]:
             en = _share(q, complete[m][f"{q['qid']}|en"]["top"], False)
-            idn = _share(q, complete[m][f"{q['qid']}|id"]["top"], False)
-            per_type[q["words"]["id"][0]].append((en, idn))
-            per_colour[q["words"]["id"][1]].append((en, idn))
+            id_type = _share(q, complete[m][f"{q['qid']}|id_type_en_colour"]["top"], False)
+            id_colour = _share(q, complete[m][f"{q['qid']}|en_type_id_colour"]["top"], False)
+            per_type[q["words"]["id"][0]].append((en, id_type))
+            per_colour[q["words"]["id"][1]].append((en, id_colour))
         L += [f"### {m}", ""]
         for kind, table in (("type", per_type), ("colour", per_colour)):
             groups = {"similar to English": [], "not similar": [], "compound": [], "ambiguous": []}
@@ -377,7 +381,7 @@ def report() -> Path:  # noqa: C901, PLR0912, PLR0915 - one linear report
                     groups["ambiguous"] += gap
             L.append(f"{kind.capitalize()} words, mean Indonesian minus English by group: " + "; ".join(
                 f"{g} {sum(v) / len(v) * 100:+.1f} (n = {len(v)})" for g, v in groups.items() if v))
-        L += ["", "| Indonesian type word | English | queries | English score | Indonesian score | gap |", "|---|---|---|---|---|---|"]
+        L += ["", "| Indonesian type word | English | queries | \"black sandals\" | \"sandal black\" | gap |", "|---|---|---|---|---|---|"]
         rows = []
         for word, pairs in per_type.items():
             en_word = next(v[0] for v in tx.TYPES.values() if v[1] == word)
@@ -386,7 +390,7 @@ def report() -> Path:  # noqa: C901, PLR0912, PLR0915 - one linear report
             rows.append((idn - en, word, en_word, len(pairs), en, idn))
         for gap, word, en_word, n, en, idn in sorted(rows):
             L.append(f"| {word} | {en_word} | {n} | {_pct(en)} | {_pct(idn)} | {gap * 100:+.1f} |")
-        L += ["", "| Indonesian colour word | English | queries | English score | Indonesian score | gap |", "|---|---|---|---|---|---|"]
+        L += ["", "| Indonesian colour word | English | queries | \"black sandals\" | \"sandals hitam\" | gap |", "|---|---|---|---|---|---|"]
         rows = []
         for word, pairs in per_colour.items():
             en_word = next(v[0] for v in tx.COLOURS.values() if v[1] == word)

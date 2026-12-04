@@ -1,0 +1,6 @@
+{
+ "model": "unicamp-dl/mMiniLM-L6-v2-mmarco-v2",
+ "device": "cuda",
+ "precision": "fp16",
+ "load_s": 11.6
+}

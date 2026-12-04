@@ -1,6 +1,7 @@
 # Test plan v2: standard dataset v2 and the multilingual drop
 
-Status: draft for review, 2026-12-04. Nothing in this plan has been run yet.
+Status: the multilingual study (sections 4 and 5) ran on 2026-12-04; results in
+`eval/results/v2/language/REPORT.md`. Section 6 has not run yet.
 
 ## 1. The question
 
@@ -108,7 +109,10 @@ Indonesian word carries labels fixed before any run (`eval/dataset/taxonomy.py`)
 The groups are compared with each other. A first look at 8 query pairs (vector search
 only) showed colours mostly right and type words confused with neighbouring garments
 (kemeja -> t-shirt, rok -> dress, kaos -> trousers), merah muda read as red, and cokelat
-missing brown; loanwords (hoodie) matched English exactly.
+missing brown; loanwords (hoodie) matched English exactly. **The full run contradicted
+the "colours mostly right" impression** (that sample only had black and white): with each
+word isolated, colour words cost more than type words on average (section 5 of
+`eval/results/v2/language/REPORT.md`).
 
 **E5. Tokens (H2).** How each reranker's tokenizer splits every Indonesian word (number of
 sub-words, unknown tokens), next to its per-word score. No search needed.

@@ -1,0 +1,6 @@
+{
+ "model": "BAAI/bge-reranker-v2-m3",
+ "device": "cuda",
+ "precision": "fp16",
+ "load_s": 8.8
+}

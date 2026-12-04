@@ -293,7 +293,8 @@ Socks and Tights. Tights with built-in support to lift the bottom. ...
 
 `uv run python -m eval` measures the running code on the full catalogue, with automatic
 labels (product type and colour from `articles.csv`) and 95% bootstrap intervals. It reads
-the indexes only. Each run is saved in `eval/results/<date>.md` and `.json`.
+the indexes only. Each run is saved in `eval/results/<date>.md` and `.json`; every evaluation
+so far, with the profiling and its history, is collected in [`eval/EVALUATION.md`](eval/EVALUATION.md).
 
 | Suite | Test set | Measure |
 |---|---|---|

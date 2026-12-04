@@ -2,8 +2,9 @@
 
 Every evaluation, check and profile run on the rebuilt Vale Mart (branch
 `refactor/argos-structure`), in one place, in the order it was done. All figures were
-measured on 2026-12-04 unless stated otherwise. Sections 1 to 13 use the first,
-smaller samples; section 14 repeats the tests on the frozen dataset v2.
+measured on 2026-12-04 and 2026-12-05. **Section 1 gives the current figures (dataset v2,
+section 14).** Sections 3 to 8 record the first, smaller samples and the investigations
+made with them; section 14 repeats every test on the frozen dataset v2.
 
 - Machine: laptop with an Intel Tiger Lake CPU (family 6 model 140), 16 GB RAM, NVIDIA GeForce
   RTX 3050 Laptop GPU (4 GB), home internet to Pinecone's cloud.
@@ -12,8 +13,9 @@ smaller samples; section 14 repeats the tests on the frozen dataset v2.
   same model `BAAI/bge-reranker-v2-m3` run locally in fp16).
 - Indexes: Pinecone `fashion-image-768` and `fashion-text-1024`, namespace
   "Fashion Product", 29,683 H&M products. Read only: no evaluation writes to them.
-- Raw results: `eval/results/2026-12-04.{md,json}` (Pinecone reranker) and
-  `eval/results/local-reranker/2026-12-04.{md,json}` (local reranker).
+- Raw results, dataset v2: `eval/results/v2/` (`language/REPORT.md`,
+  `language/retriever-siglip2_text/REPORT.md`, `REPORT.md`). First samples:
+  `eval/results/2026-12-04.{md,json}` and `eval/results/local-reranker/`.
 
 ## Contents
 
@@ -36,43 +38,79 @@ smaller samples; section 14 repeats the tests on the frozen dataset v2.
 
 ## 1. Summary
 
-| Metric | Portfolio (old) | Now, Pinecone reranker | Now, local reranker |
+### 1.1 Current figures: dataset v2
+
+Frozen standard test set (section 14): 962 word queries (the same in English and
+Indonesian), 1,300 photos, 1,000 products for recommendations, 1,000 timing items.
+These are the reference figures. 95% intervals in brackets.
+
+**Words, top 10 with the right type and colour (part A, 367 queries, strict).**
+
+| Retriever + reranker | English | Indonesian |
+|---|---|---|
+| BGE-M3, no reranker | 76.4% (73.8 to 78.9) | 23.0% (19.9 to 26.2) |
+| BGE-M3 + bge-reranker-v2-m3 (the app) | 87.1% (85.1 to 88.9) | 30.3% (26.5 to 34.1) |
+| BGE-M3 + ms-marco-MiniLM-L-6-v2 | **89.6%** (87.7 to 91.4) | 16.7% (14.0 to 19.5) |
+| SigLIP 2 text tower, no reranker | 61.7% (58.8 to 64.6) | 48.6% (45.7 to 51.5) |
+| SigLIP 2 text tower + bge-reranker-v2-m3 | 83.5% (81.1 to 85.8) | **52.0%** (48.7 to 55.5) |
+
+With a department as well (part B, 595 queries, strict): the app 82.5% English / 35.2%
+Indonesian; BGE-M3 + MiniLM-L-6 84.9% / 16.4%; SigLIP 2 + bge-reranker-v2-m3 70.7% /
+50.4%. Scores by category (as a shopper would accept) are 3 to 8 points higher
+throughout (sections 14.1 and 14.7).
+
+**Photo search (1,300 photos), the same product first / in the top 10.**
+
+| Photo | First | Top 10 |
+|---|---|---|
+| As in the catalogue | 99.8% | 100.0% |
+| Cropped / rotated / blurred | 96.5% / 90.8% / 99.8% | 99.8% / 98.5% / 100.0% |
+| Cropped + rotated + blurred | 86.4% (84.5 to 88.2) | 97.4% |
+
+**Recommendations (1,000 products, 5 per row), same product type.** "Looks like this"
+75.3% (81.8% same category); "You may also like" 87.7% (91.8%). No product's own
+colourways shown.
+
+**Speed (partial: 450 of 1,000 items, local reranker), median / p90.** Words 0.65 /
+0.84 s, photo 0.32 / 0.55 s, photo + words 0.67 / 0.84 s; English and Indonesian alike.
+
+### 1.2 Main findings
+
+- **English words** reach 87 to 90% with a reranker (+11 to +13 points over the vector
+  search). The best is the small English MiniLM-L-6 (23M parameters, 43 ms per rerank),
+  ahead of the app's bge-reranker-v2-m3 (568M, 344 ms).
+- **Indonesian words fail** with the app's setup (16 to 35%). The vector search already
+  misses: for 27% of Indonesian type + colour queries none of the 50 BGE-M3 candidates is
+  right (English: 1%). An English reranker makes it worse; the small multilingual ones do
+  not help. Native words (kaos, rok, kemeja, dasi, syal) and several colours (merah muda,
+  ungu, cokelat, abu-abu, krem) collapse; words close to English (hoodie, jaket) do not.
+  Translating the query to English first restores about 90% (an upper bound).
+- **Why two embedding models (BGE-M3 and SigLIP 2)?** Measured on the same queries,
+  SigLIP 2's text tower in place of BGE-M3 loses 4 to 31 points in English (worst on
+  queries with a department: it does not read "for men" or "for kids") and gains 13 to
+  26 points in Indonesian (its candidates hold a right product for 98.9% of Indonesian
+  queries). Neither alone is best in both languages (section 14.7).
+- **Photo search** is near perfect except under rotation; the three distortions together
+  put the right product first for 86.4% and in the top 10 for 97.4%.
+- **Time** goes to Pinecone (about 275 ms per index query) and the reranker (about 345 ms
+  locally); the models on the GPU take 20 to 45 ms.
+
+### 1.3 First samples (2026-12-04, before dataset v2)
+
+Kept for the record; smaller, separately drawn samples (sections 3 to 8).
+
+| Metric | Portfolio (old) | Pinecone reranker | Local reranker |
 |---|---|---|---|
-| Words, top 10 with right type and colour, no reranker | 73.5% | 76.8% (73.5 to 80.2) | 76.8% |
-| Words, same, with the reranker | 84.5% | **89.0%** (87.0 to 90.9) | 88.1% (86.0 to 90.1) |
-| Reranker gain | | +12.2 points, p < 0.001 | +11.3 points, p < 0.001 |
-| Bahasa Indonesia, with the reranker | 27.4% | 27.5% (19.9 to 36.0) | 26.8% (19.3 to 35.1) |
-| Photo, same product first: catalogue photo | | **99.0%** | (no reranker in photo search) |
-| Photo, first: cropped / rotated / blurred | | 96.7% / 90.0% / 99.3% | |
-| Photo, first: cropped + rotated + blurred | 91.7%¹ | 83.7% (79.3 to 87.7) | |
-| Photo, in the top 10 (worst condition) | 99.0%¹ | 97.0% | |
-| "Looks like this", same product type | 78.1% | 74.2% (69.7 to 78.6) | |
-| "You may also like", same product type | 88.8% | 87.6% (84.1 to 90.8) | |
-| Own colourways shown in recommendations | | 0 | |
-| Median search, photo / words / photo + words | | 0.37 / 0.77 / 0.79 s | 0.34 / 0.85 / 0.88 s² |
+| Words, right type and colour, no reranker | 73.5% | 76.8% (73.5 to 80.2) | 76.8% |
+| Words, with the reranker | 84.5% | 89.0% (87.0 to 90.9) | 88.1% (86.0 to 90.1) |
+| Bahasa Indonesia, with the reranker (85 queries) | 27.4% | 27.5% (19.9 to 36.0) | 26.8% (19.3 to 35.1) |
+| Photo first: catalogue / cropped / rotated / blurred | | 99.0 / 96.7 / 90.0 / 99.3% | |
+| Photo first: all three distortions | 91.7%¹ | 83.7% (79.3 to 87.7) | |
+| "Looks like this" / "You may also like", same type | 78.1% / 88.8% | 74.2% / 87.6% | |
+| Median search, photo / words / photo + words | | 0.37 / 0.77 / 0.79 s | 0.34 / 0.85 / 0.88 s |
 
-Brackets: 95% confidence interval. ¹ The portfolio's distortion settings are unknown, so
-its photo figures are not directly comparable. ² From the latency profile (section 7),
-in process.
-
-Main findings:
-
-- The reranker is the largest quality gain for words (+12 points) and the largest single
-  stage of a words search.
-- Photo search is near perfect on clean, cropped or blurred photos. Rotation is what costs
-  first place; the combined distortion drops to 83.7%, though the product stays in the top
-  10 for 97%.
-- The bottleneck in time is Pinecone over the network (index queries ~300 to 500 ms, the
-  hosted reranker ~500 ms), not the models on the GPU (20 to 100 ms).
-- The local reranker is as good to within 0.9 points, faster (318 vs 499 ms) and has no
-  monthly quota.
-- `bge-reranker-v2-m3` is not the best reranker for every query: two small English
-  MiniLM cross-encoders score about 3 points higher on English queries and are 6 times
-  faster, but about 10 points lower on Indonesian ones (section 8.4).
-- On dataset v2 (section 14), Indonesian loses 45 to 73 points with every reranker. The
-  vector search already misses the right products for 27% of Indonesian queries, an
-  English reranker makes it worse, and the small multilingual rerankers do not help.
-  Translating the query to English first restores English-level scores.
+¹ The portfolio's distortion settings are unknown, so its photo figures are not
+directly comparable. The v2 figures agree with these samples within their intervals.
 
 ---
 
@@ -513,6 +551,7 @@ on distorted photos.
 | Download of the remaining benchmark rerankers stopped by low system memory | 4 of 7 selected models not run | listed as not run (section 8.4); the comparison was closed there |
 | Earlier guess that fp16 caused the -0.9 points to Pinecone | wrong | fp32 measured: identical ranking (section 8.4) |
 | Early look (8 queries) said Indonesian colours were mostly right | wrong: the sample had only black and white | the full v2 study measured each word isolated (section 14.2) |
+| The 100-query first look at SigLIP 2 as retriever overstated English (67.6% vs 61.7% on all queries) | the first 100 queries had no department queries | the full run was made before any conclusion (section 14.7) |
 | Pinecone's monthly read egress limit (1 GB) used up during the v2 timing run | 450 of 1,000 timing items; reads (and so the app's search) refused until the limit resets | reported as partial (section 14.6), not continued |
 
 No committed quality figure was affected by the quota: the text and Indonesian suites stop
@@ -531,7 +570,9 @@ failure.
 - Shoppers' own photos (street or phone photos), as opposed to catalogue photos.
 - Rebuilding the image index with the current encoder (needs a write to Pinecone).
 - Rerankers on descriptive, non-keyword queries.
-- The remaining 550 items of the v2 timing set (section 14.6).
+- The remaining 550 items of the v2 timing set (section 14.6), when Pinecone reads resume.
+- BGE-M3 and SigLIP 2 candidates merged before one reranker (both lists are cached).
+- The local index against Pinecone's results, query by query (section 14.8).
 - A translate-first step with a dictionary built independently of the test set (E6 is an
   upper bound only).
 
@@ -550,14 +591,26 @@ uv run pytest -m integration tests/integration/test_parity.py -s
 With the Pinecone reranker, a full run makes about 360 rerank calls against the monthly
 quota of 500. Results are written to `eval/results/<date>.{md,json}` after each suite.
 
-Note: all Hugging Face models were removed from the local cache after the benchmark (to
-free disk space); the first start of the app or the eval downloads them again (about 8.5
-GB: BGE-M3, SigLIP 2, bge-reranker-v2-m3).
+Dataset v2 (resumable; each step runs in pieces under 10 minutes):
+
+```bash
+python -m eval.dataset summary                               # the frozen dataset
+python -m eval.language_study candidates                     # BGE-M3 candidates (Pinecone)
+python -m eval.language_study run <model|none>               # then: report
+python -m eval.siglip_text build                             # SigLIP 2 text index (local)
+python -m eval.language_study --retriever siglip2_text candidates   # then run / report
+python -m eval.v2_suites photo | recommendations | timing | report
+VECTOR_INDEX_PROVIDER=local python -m devtools.build_index   # the local indexes
+```
+
+Model cache (C:) on 2026-12-05: BGE-M3, SigLIP 2 and bge-reranker-v2-m3; the comparison
+rerankers were removed after their runs and download again when needed.
 
 Commits behind these results: `1587de2` (eval suites), `7ec60b9` (photo per condition),
 `e0c4f45` (fair speed comparison), `76d0278` (latency profile), `0c5ff75` (local
 reranker), `70c73b7` (SigLIP memory fix), `6c92413` (local-reranker results), `46ed70b` (reranker
-comparison).
+comparison); dataset v2: `7af1ae0` (multilingual study), `2ed6c52` and `40b3372`
+(photo, recommendations, timing), `4d6699c` (local index, SigLIP 2 retriever).
 
 ---
 
@@ -665,3 +718,60 @@ decode 11, API overhead 5 to 19. The language does not change the time. The two
 Pinecone queries and the reranker make up over 90% of a search; the models on the GPU
 under 10%. In photo + words the branches run in parallel, so stage shares add up to more
 than 100%.
+
+### 14.7 SigLIP 2's text tower in place of BGE-M3 (962 queries)
+
+The question: SigLIP 2 already maps texts and images into one space, so why does the
+app need a second embedding model for words? Tested on the text side only: the 29,683
+catalogue texts and every query embedded by SigLIP 2's text tower (64 tokens, lower
+case, the texts cut after 64 tokens: name, type, audience and colour stay) into a local
+index (section 14.8), then the same study as 14.1. Code: `eval/siglip_text.py`,
+`eval/language_study.py --retriever siglip2_text`; report:
+`eval/results/v2/language/retriever-siglip2_text/REPORT.md`.
+
+A first look at 100 queries (all part A) gave English 67.6% and Indonesian 51.2% without
+a reranker; the full run below is lower for English, because the first 100 had no
+department queries.
+
+Strict, top 10; SigLIP minus BGE-M3, paired over the same queries (p < 0.001 for every
+row):
+
+| Reranker | Part | English: BGE-M3 -> SigLIP 2 | Indonesian: BGE-M3 -> SigLIP 2 |
+|---|---|---|---|
+| none | A | 76.4 -> 61.7 (-14.7, -17.4 to -11.9) | 23.0 -> 48.6 (+25.5, +21.7 to +29.4) |
+| none | B | 72.2 -> 40.8 (-31.4, -33.5 to -29.1) | 26.4 -> 39.3 (+12.9, +9.8 to +15.9) |
+| ms-marco-MiniLM-L-6-v2 | A | 89.6 -> 84.1 (-5.5) | 16.7 -> 38.2 (+21.5) |
+| ms-marco-MiniLM-L-6-v2 | B | 84.9 -> 69.8 (-15.1) | 16.4 -> 29.2 (+12.8) |
+| bge-reranker-v2-m3 | A | 87.1 -> 83.5 (-3.6) | 30.3 -> 52.0 (+21.7) |
+| bge-reranker-v2-m3 | B | 82.5 -> 70.7 (-11.8) | 35.2 -> 50.4 (+15.3) |
+
+Candidates (E1, at least one right product among the 50, part A strict): English 100.0%
+(BGE-M3 99.2%), Indonesian **98.9%** (BGE-M3 72.8%); mean right products 18.4 and 14.5
+(BGE-M3 24.6 and 8.5).
+
+Reading:
+
+- SigLIP 2's text tower is far more robust to Indonesian: without a reranker the gap
+  between the languages shrinks from about 50 points to 1 to 13.
+- It reads type and colour but not the audience: queries with a department lose 31
+  points in English without a reranker. Its training paired captions with pictures; a
+  catalogue's written attributes ("for men", "sizes 2-8") are not in the picture.
+- A reranker narrows the English gap (to -3.6 on part A) but not on part B.
+- So the two models are not redundant: BGE-M3 is better in English, SigLIP 2 in
+  Indonesian. Not yet tested: both candidate lists merged before the reranker (section 12).
+
+### 14.8 Local vector index
+
+`app/tools/vector_index/local.py`: the same `BaseVectorIndex` contract as Pinecone,
+exact cosine search in memory, stored as files under `data/local_index/` (not
+committed), built with the app's own indexing pipeline (`VECTOR_INDEX_PROVIDER=local
+uv run python -m devtools.build_index`). It holds the same 29,683 products. It made
+section 14.7 possible while Pinecone refused reads, and lets the app run without
+Pinecone. It writes nothing to Pinecone.
+
+State on 2026-12-05: BGE-M3 text index complete (29,683, 138 MB), SigLIP 2 text index
+complete (29,683, 108 MB), SigLIP 2 photo index about 29,200 of 29,683 (paused, the
+build resumes). Not yet compared with Pinecone's results query by query; Pinecone
+searches approximately, the local index exactly, so small differences are expected.
+Timing figures from the local index would not represent the app (no network) and are
+not used.

@@ -153,3 +153,11 @@ change that decision):
   ones the app uses.
 - Every result is reported, including the ones against the current choices; a model or
   query that fails is listed with the reason.
+
+## 8. Added on 2026-12-05: SigLIP 2 as the word retriever
+
+Question raised during the study: why two embedding models, when SigLIP 2 already maps
+texts and images into one space? The multilingual study was repeated with SigLIP 2's
+text tower in place of BGE-M3 (catalogue texts and queries both embedded by it, local
+index), first on 100 queries as a pilot, then on all 962 with no reranker, MiniLM-L-6 and
+bge-reranker-v2-m3. Results: `eval/EVALUATION.md`, section 14.7.

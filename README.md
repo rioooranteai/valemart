@@ -319,7 +319,7 @@ Settings are split by who changes them (`app/core/config.py`):
 | Kind | Where | Examples |
 |---|---|---|
 | **Secrets** | `.env` | `PINECONE_API_KEY`, `ALLOWED_ORIGINS` |
-| **Infrastructure** | OS environment (set by Docker) | `DATA_DIR`, `IMAGE_DIR`, `MODEL_DEVICE` (`auto`/`cuda`/`cpu`), `RERANKER_PROVIDER` (`pinecone`/`local`), `WEB_APP_DIR` |
+| **Infrastructure** | OS environment (set by Docker) | `DATA_DIR`, `IMAGE_DIR`, `MODEL_DEVICE` (`auto`/`cuda`/`cpu`), `RERANKER_PROVIDER` (`pinecone`/`local`), `VECTOR_INDEX_PROVIDER` (`pinecone`/`local`), `LOCAL_INDEX_DIR`, `WEB_APP_DIR` |
 | **Application constants** | code (`AppConfig`) | model and index names, candidates, RRF k, limits |
 
 Constants live in code on purpose: they change with the code that depends on them and are

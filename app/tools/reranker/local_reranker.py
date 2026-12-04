@@ -92,6 +92,11 @@ class LocalReranker(BaseReranker):
             tokenizer = AutoTokenizer.from_pretrained(model_name)
         except Exception as exc:
             raise RerankError(f"Could not load {model_name}: {exc}") from exc
+        # Never truncate beyond what the model's position embeddings allow (512 for many
+        # cross-encoders); tokenizers without a limit report a huge sentinel value.
+        model_limit = int(getattr(tokenizer, "model_max_length", 0) or 0)
+        if 0 < model_limit < 100_000:
+            max_tokens = min(max_tokens, model_limit)
         return cls(
             model,
             tokenizer,

@@ -64,6 +64,9 @@ Main findings:
   hosted reranker ~500 ms), not the models on the GPU (20 to 100 ms).
 - The local reranker is as good to within 0.9 points, faster (318 vs 499 ms) and has no
   monthly quota.
+- `bge-reranker-v2-m3` is not the best reranker for every query: two small English
+  MiniLM cross-encoders score about 3 points higher on English queries and are 6 times
+  faster, but about 10 points lower on Indonesian ones (section 8.4).
 
 ---
 
@@ -411,6 +414,48 @@ CUDA: max difference 0, minimum cosine 1.000000).
 See sections 3.3 and 7.2: 88.1% vs 89.0% on words (-0.9 points, p = 0.004, identical on
 171 of 200 queries); rerank 318 vs 499 ms median.
 
+### 8.4 Is bge-reranker-v2-m3 the best local reranker? (partial comparison)
+
+Code: `eval/rerankers.py`; full tables in `eval/results/rerankers/REPORT.md`. The 50
+BGE-M3 candidates of each of the 200 English and 85 Indonesian queries were retrieved once
+and cached; each reranker then reorders the same candidates and the result goes through the
+application's own `SearchService` (colourway cap, top 10). The harness reproduces the main
+eval query for query (76.85% without a reranker, 88.1% with bge-reranker-v2-m3).
+
+Selection rule, fixed before any run: open cross-encoders that load with plain
+`transformers` (sequence classification, no `trust_remote_code`) and fit a 4 GB GPU in
+fp16. Every model that was run is listed below.
+
+| Reranker | Size | English | vs v2-m3 fp16 | Indonesian | vs v2-m3 fp16 | Rerank 50 texts, median / p90 / max (ms) | GPU peak |
+|---|---|---|---|---|---|---|---|
+| none (vector order) | | 76.9% | -11.2, p < 0.001 | 19.6% | -7.2, p < 0.001 | | |
+| ms-marco-MiniLM-L-6-v2 (English) | 23M | 90.9% | **+2.7**, p = 0.001 | 16.0% | **-10.8**, p < 0.001 | 37 / 49 / 140 | 0.07 GB |
+| ms-marco-MiniLM-L-12-v2 (English) | 33M | **91.2%** | **+3.0**, p < 0.001 | 16.6% | **-10.2**, p < 0.001 | 58 / 73 / 239 | 0.09 GB |
+| bge-reranker-v2-m3, fp16 (in use) | 568M | 88.1% | reference | 26.8% | reference | 351 / 456 / 556 | 1.13 GB |
+| bge-reranker-v2-m3, fp32 | 568M | 88.1% | 0.0 (identical per query) | 26.8% | 0.0 | 1,204 / 1,618 / 2,043 | 2.25 GB |
+| bge-reranker-v2-m3, Pinecone-hosted | 568M | 89.0% | +0.9, p = 0.005 | 27.5%¹ | | ~500 (section 7) | |
+
+Points are paired differences over the same queries (95% intervals in the report).
+¹ Not stored per query, so not paired.
+
+What this shows:
+
+1. For English "<colour> <type>" queries the two MiniLM models are better than
+   bge-reranker-v2-m3, by about 3 points, and far lighter.
+2. For Indonesian queries they are worse than no reranker at all: they were trained on
+   English only. bge-reranker-v2-m3 is the only multilingual model tested.
+3. fp32 gives exactly the same ranking as fp16, so precision does not explain the
+   0.9-point gap to Pinecone's hosted copy; its cause is unknown.
+4. Caveat: the queries are short keyword pairs, which suits MiniLM's MS MARCO training;
+   the advantage may not hold for descriptive queries.
+
+Selected but not run: `mixedbread-ai/mxbai-rerank-base-v1`, `mxbai-rerank-large-v1`,
+`BAAI/bge-reranker-base`, `bge-reranker-large`. Their download was stopped by low system
+memory, and the comparison was then closed as sufficient. Excluded by the rule:
+`jina-reranker-v2-base-multilingual` and `gte-multilingual-reranker-base` (need
+`trust_remote_code`), bge-reranker-v2-gemma and -minicpm (2B+ parameters), Qwen3-Reranker
+and mxbai-rerank-v2 (LLM rerankers that need a different scoring method).
+
 ---
 
 ## 9. Vector parity with the stored indexes
@@ -459,6 +504,8 @@ on distorted photos.
 | A second profile run hit the empty quota and saved nothing usable | the results file lost the first run's profile | the profile was restored from the first run's report (whole ms) |
 | Rotation test-time augmentation run stopped by low system memory | 50 of 300 photos only | reported as inconclusive (section 4.2) |
 | First local-reranker eval stopped by low system memory | no results | cause found and fixed (section 8.2), then run to completion |
+| Download of the remaining benchmark rerankers stopped by low system memory | 4 of 7 selected models not run | listed as not run (section 8.4); the comparison was closed there |
+| Earlier guess that fp16 caused the -0.9 points to Pinecone | wrong | fp32 measured: identical ranking (section 8.4) |
 
 No committed quality figure was affected by the quota: the text and Indonesian suites stop
 on any un-reranked query, and the logs of the full, photo and latency runs show no rerank
@@ -475,7 +522,7 @@ failure.
 - The Docker container until it serves a search, and the GPU image.
 - Shoppers' own photos (street or phone photos), as opposed to catalogue photos.
 - Rebuilding the image index with the current encoder (needs a write to Pinecone).
-- The local reranker in fp32, to confirm whether precision explains the -0.9 points.
+- Four selected rerankers (section 8.4) and rerankers on descriptive, non-keyword queries.
 
 ---
 
@@ -492,6 +539,11 @@ uv run pytest -m integration tests/integration/test_parity.py -s
 With the Pinecone reranker, a full run makes about 360 rerank calls against the monthly
 quota of 500. Results are written to `eval/results/<date>.{md,json}` after each suite.
 
+Note: all Hugging Face models were removed from the local cache after the benchmark (to
+free disk space); the first start of the app or the eval downloads them again (about 8.5
+GB: BGE-M3, SigLIP 2, bge-reranker-v2-m3).
+
 Commits behind these results: `1587de2` (eval suites), `7ec60b9` (photo per condition),
 `e0c4f45` (fair speed comparison), `76d0278` (latency profile), `0c5ff75` (local
-reranker), `70c73b7` (SigLIP memory fix), `6c92413` (local-reranker results).
+reranker), `70c73b7` (SigLIP memory fix), `6c92413` (local-reranker results), `46ed70b` (reranker
+comparison).

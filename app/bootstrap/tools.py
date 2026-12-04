@@ -66,7 +66,7 @@ def build_tools(config: AppConfig, secrets: Secrets, infra: Infra) -> Tools:
     if image_store.count() == 0:
         logger.warning(
             "No product photos in %s: results will show without images "
-            "(run devtools/download_images_from_pinecone.py).",
+            "(run: uv run python -m devtools.download_hm images).",
             infra.image_dir,
         )
 

@@ -42,11 +42,11 @@ dev = [
     "ruff>=0.8",
     "pytest>=8.3",
     "httpx==0.28.1",                  # FastAPI/Starlette TestClient
+    {include-group = "devtools"},     # so devtools/ is linted and tested too
 ]
-# Offline tools in devtools/ (index building, dataset download). Not needed to serve the API.
+# Offline tools in devtools/ (dataset download, index building). Not needed to serve the API.
 devtools = [
-    "pandas==2.3.3",
-    "tqdm==4.67.3",
+    "requests>=2.32",                 # Kaggle API and HTTP range reads
 ]
 
 [tool.uv]
@@ -80,9 +80,6 @@ explicit = true
 line-length = 100
 target-version = "py311"
 # Legacy modules from before the refactor; each leaves this list when it is replaced.
-extend-exclude = [
-    "scripts/",  # moves to devtools/ in phase 5
-]
 
 [tool.ruff.lint]
 # D: every module, class and public function has a Google-style docstring.

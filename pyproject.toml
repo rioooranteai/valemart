@@ -81,15 +81,7 @@ line-length = 100
 target-version = "py311"
 # Legacy modules from before the refactor; each leaves this list when it is replaced.
 extend-exclude = [
-    "config.py",
-    "embedding/",
-    "services/",
-    "scripts/",
-    "app/api/routes.py",
-    "app/core/search_engine.py",
-    "app/dependencies.py",
-    "app/main.py",
-    "app/schemas/",
+    "scripts/",  # moves to devtools/ in phase 5
 ]
 
 [tool.ruff.lint]

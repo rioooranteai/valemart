@@ -25,17 +25,19 @@ class MetadataFilter:
 
     Attributes:
         equals: ``field == value`` for each entry.
+        not_equals: ``field != value`` for each entry.
         any_of: ``field`` is one of the listed values, for each entry.
         exclude_product_ids: Products that must not be returned (e.g. the one being viewed).
     """
 
     equals: Mapping[str, MetadataValue] = field(default_factory=dict)
+    not_equals: Mapping[str, MetadataValue] = field(default_factory=dict)
     any_of: Mapping[str, Sequence[MetadataValue]] = field(default_factory=dict)
     exclude_product_ids: Sequence[str] = ()
 
     def is_empty(self) -> bool:
         """True when the filter has no condition at all."""
-        return not (self.equals or self.any_of or self.exclude_product_ids)
+        return not (self.equals or self.not_equals or self.any_of or self.exclude_product_ids)
 
 
 @dataclass(frozen=True)

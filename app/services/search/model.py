@@ -65,8 +65,9 @@ class SearchResult:
     Attributes:
         mode: The branches that ran.
         hits: Products, best first, at most the requested ``top_k``.
-        reranked: False when the reranker failed and text results kept the vector order
-            (the search still succeeded, with lower quality).
+        reranked: Whether the reranker ordered the text results. False when reranking was
+            switched off, or when the reranker failed and the vector order was kept (the
+            search still succeeded, with lower quality).
         timings_ms: Duration per stage (``image``, ``text``, ``fusion``, ``total``).
     """
 

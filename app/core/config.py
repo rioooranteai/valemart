@@ -116,22 +116,26 @@ class AppConfig:
     PINECONE_TIMEOUT: float = 10.0
 
     # ── Reranker (Pinecone Inference) ─────────────────────────────────────────
-    # Kept as in the March 2026 code until the refactor is verified; the portfolio
-    # version uses "bge-reranker-v2-m3" with 50 candidates.
-    RERANK_MODEL: str = "pinecone-rerank-v0"
+    # Hosted by Pinecone, so it costs no local GPU memory. Measured: ~1 s for 50 texts.
+    RERANK_MODEL: str = "bge-reranker-v2-m3"
 
     # ── Search ────────────────────────────────────────────────────────────────
     # Candidates taken from the image index before ranking/fusion.
     IMAGE_CANDIDATES: int = 50
-    # Candidates taken from the text index and sent to the reranker. Each one adds
-    # reranker latency (~0.6 s for 30 measured on the March 2026 code).
-    TEXT_CANDIDATES: int = 30
+    # Candidates taken from the text index and sent to the reranker.
+    TEXT_CANDIDATES: int = 50
     # Reciprocal Rank Fusion damping constant (Cormack et al., 2009).
     RRF_K: int = 60
-    DEFAULT_TOP_K: int = 10
+    # One store grid: 3 rows of 8.
+    DEFAULT_TOP_K: int = 24
     MAX_TOP_K: int = 50
+    # A result list shows at most this many colourways of one design (product_code), so
+    # one jacket in six colours does not fill the grid.
+    MAX_COLOURWAYS_PER_DESIGN: int = 2
     # Weight of the photo in photo + words search: 0 = words only, 1 = photo only.
-    DEFAULT_IMAGE_WEIGHT: float = 0.7
+    DEFAULT_IMAGE_WEIGHT: float = 0.5
+    # Products per recommendation row on a product page.
+    DEFAULT_RECOMMENDATIONS: int = 5
     # Longest accepted text query, in characters.
     MAX_QUERY_CHARS: int = 500
 

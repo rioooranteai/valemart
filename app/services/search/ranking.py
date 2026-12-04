@@ -15,13 +15,15 @@ from app.services.search.model import ProductHit, Source
 from app.tools.vector_index.base import VectorMatch
 
 
-def single_source_hits(matches: Sequence[VectorMatch], source: Source, top_k: int) -> list[ProductHit]:
+def single_source_hits(
+    matches: Sequence[VectorMatch], source: Source, top_k: int | None = None
+) -> list[ProductHit]:
     """Hits for a search that ran one branch only.
 
     Args:
         matches: The branch's matches, best first.
         source: The branch they came from.
-        top_k: Maximum number of hits.
+        top_k: Maximum number of hits; None keeps all.
 
     Returns:
         Hits in match order, one per product, ``score`` = the match score.
@@ -37,7 +39,7 @@ def single_source_hits(matches: Sequence[VectorMatch], source: Source, top_k: in
                 sources=(source,),
             )
         )
-        if len(hits) == top_k:
+        if top_k is not None and len(hits) == top_k:
             break
     return hits
 
@@ -46,7 +48,7 @@ def fused_hits(
     fused: Sequence[FusedScore],
     image_matches: Sequence[VectorMatch],
     text_matches: Sequence[VectorMatch],
-    top_k: int,
+    top_k: int | None = None,
 ) -> list[ProductHit]:
     """Hits for a hybrid search, in fused order.
 
@@ -54,7 +56,7 @@ def fused_hits(
         fused: Output of ``weighted_rrf``, best first.
         image_matches: The photo branch's matches (for scores and metadata).
         text_matches: The words branch's matches (for scores and metadata).
-        top_k: Maximum number of hits.
+        top_k: Maximum number of hits; None keeps all.
 
     Returns:
         Hits with ``score`` = fused score and both branch scores where available. Metadata

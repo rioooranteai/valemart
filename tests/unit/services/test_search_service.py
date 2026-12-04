@@ -125,3 +125,27 @@ def test_hybrid_branch_failure_is_translated(service, tools):
     tools["image_index"].fail_with = VectorIndexUnavailable("down")
     with pytest.raises(UpstreamError):
         service.search_hybrid(photo("0333333001"), "beanie")
+
+
+# ── portfolio behaviour: rerank switch, colourway cap ───────────────────────────────
+def test_rerank_can_be_switched_off(service, tools):
+    result = service.search_text("black ribbed beanie", rerank=False)
+    assert not result.reranked and tools["reranker"].calls == []
+
+
+def test_hybrid_passes_the_rerank_switch_to_the_words_branch(service, tools):
+    result = service.search_hybrid(photo("0333333001"), "black beanie", rerank=False)
+    assert not result.reranked and tools["reranker"].calls == []
+
+
+@pytest.mark.parametrize(("max_per_design", "beanies"), [(1, 1), (2, 2), (0, 2)])
+def test_colourways_of_one_design_are_capped(tools, executor, max_per_design, beanies):
+    service = SearchService(
+        image=ImageRetriever(tools["image_encoder"], tools["image_index"], candidates=50),
+        text=TextRetriever(tools["text_encoder"], tools["text_index"], tools["reranker"], candidates=30),
+        executor=executor,
+        limits=SearchLimits(default_top_k=5, max_per_design=max_per_design),
+    )
+    result = service.search_text("ribbed beanie hat")
+    assert sum(h.product.product_code == "0222222" for h in result.hits) == beanies
+    assert ids(result)[0] == "0222222001"  # the cap keeps the best colourway first

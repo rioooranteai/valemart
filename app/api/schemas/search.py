@@ -16,9 +16,10 @@ class TextSearchRequest(BaseModel):
     """
 
     query: str = Field(min_length=1, examples=["black ribbed beanie"])
-    top_k: int | None = Field(default=None, ge=1, examples=[10])
+    top_k: int | None = Field(default=None, ge=1, examples=[24])
     department: str | None = Field(default=None, examples=["men"])
     category: str | None = Field(default=None, examples=["Hat/beanie"])
+    rerank: bool = Field(default=True, description="False keeps the vector order.")
 
 
 class SearchHitOut(BaseModel):
@@ -47,7 +48,9 @@ class SearchResponse(BaseModel):
 
     mode: str = Field(examples=["hybrid"])
     count: int
-    reranked: bool = Field(description="False when the reranker was unavailable.")
+    reranked: bool = Field(
+        description="Whether the text results were reranked (False when switched off or unavailable)."
+    )
     timings_ms: dict[str, float]
     results: list[SearchHitOut]
 
@@ -67,5 +70,6 @@ class RecommendationsResponse(BaseModel):
     """``GET /products/{id}/recommendations``."""
 
     product_id: str
+    source: str = Field(examples=["image"], description="`image` or `text`.")
     count: int
     results: list[SearchHitOut]

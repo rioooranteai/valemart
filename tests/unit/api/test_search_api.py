@@ -65,8 +65,8 @@ def test_image_search(client):
 
 def test_hybrid_search(client):
     files = {"file": ("hoodie.png", png(photo("0333333001")), "image/png")}
-    data = {"query": "black ribbed beanie", "image_weight": "0.5", "top_k": "5"}
-    body = client.post(f"{PREFIX}/search/hybrid", files=files, data=data).json()
+    data = {"text_query": "black ribbed beanie", "image_weight": "0.5", "top_k": "5"}
+    body = client.post(f"{PREFIX}/search/image", files=files, data=data).json()
     assert body["mode"] == "hybrid"
     assert {"image", "text", "fusion", "total"} <= set(body["timings_ms"])
     assert any(r["sources"] == ["image", "text"] for r in body["results"])
@@ -74,5 +74,22 @@ def test_hybrid_search(client):
 
 def test_hybrid_rejects_out_of_range_weight(client):
     files = {"file": ("a.jpg", jpeg(), "image/jpeg")}
-    response = client.post(f"{PREFIX}/search/hybrid", files=files, data={"query": "x", "image_weight": "2"})
+    response = client.post(f"{PREFIX}/search/image", files=files, data={"text_query": "x", "image_weight": "2"})
     assert response.status_code == 422
+
+
+def test_text_search_rerank_switch(client, tools):
+    body = client.post(f"{PREFIX}/search/text", json={"query": "black beanie", "rerank": False}).json()
+    assert body["reranked"] is False and tools["reranker"].calls == []
+
+
+def test_image_search_without_words_stays_photo_only(client):
+    files = {"file": ("a.png", png(photo("0333333001")), "image/png")}
+    body = client.post(f"{PREFIX}/search/image", files=files, data={"text_query": "  "}).json()
+    assert body["mode"] == "image"
+
+
+def test_hybrid_has_no_endpoint_of_its_own(client):
+    files = {"file": ("a.jpg", jpeg(), "image/jpeg")}
+    response = client.post(f"{PREFIX}/search/hybrid", files=files, data={"query": "x"})
+    assert response.status_code in (404, 405)  # 405: the web app is mounted at /

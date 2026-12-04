@@ -97,12 +97,16 @@ class TextRetriever:
         self._reranker = reranker
         self._candidates = candidates
 
-    def retrieve(self, text: str, filter: MetadataFilter | None) -> TextRetrieval:
+    def retrieve(
+        self, text: str, filter: MetadataFilter | None, *, rerank: bool = True
+    ) -> TextRetrieval:
         """Find the products whose text best matches the query.
 
         Args:
             text: The search words.
             filter: Optional metadata conditions.
+            rerank: False skips the reranker and keeps the vector order (the "Rerank"
+                switch; also how the evaluation measures what the reranker adds).
 
         Returns:
             The matches and whether they were reranked.
@@ -112,7 +116,9 @@ class TextRetriever:
         with timed("text.query", logger):
             matches = self._index.query(vector, top_k=self._candidates, filter=filter)
         if not matches:
-            return TextRetrieval(matches=[], reranked=True)
+            return TextRetrieval(matches=[], reranked=rerank)
+        if not rerank:
+            return TextRetrieval(matches=matches, reranked=False)
 
         documents = [str(m.metadata.get(RERANK_TEXT_FIELD, "")) for m in matches]
         try:

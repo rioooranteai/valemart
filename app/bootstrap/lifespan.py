@@ -12,7 +12,7 @@ from fastapi import FastAPI
 from app.bootstrap.container import Container
 from app.bootstrap.services import build_container
 from app.bootstrap.tools import build_tools
-from app.bootstrap.warmup import warm_up
+from app.bootstrap.warmup import prefill_new_in, warm_up
 from app.core.config import app_config, infra, secrets, validate_required_config
 
 logger = logging.getLogger(__name__)
@@ -22,7 +22,9 @@ def _build_production_container() -> Container:
     validate_required_config(secrets)
     tools = build_tools(app_config, secrets, infra)
     warm_up(tools)
-    return build_container(tools, app_config)
+    container = build_container(tools, app_config)
+    prefill_new_in(container)
+    return container
 
 
 def make_lifespan(

@@ -14,6 +14,7 @@ from app.bootstrap.container import Container
 from app.core.config import app_config
 from app.core.errors import ServiceNotReady
 from app.services.health.service import HealthService
+from app.services.product.new_in import NewInService
 from app.services.product.service import ProductService
 from app.services.recommendation.service import RecommendationService
 from app.services.search.service import SearchService
@@ -45,6 +46,11 @@ def get_recommendation_service(request: Request) -> RecommendationService:
 def get_product_service(request: Request) -> ProductService:
     """The product service."""
     return get_container(request).products
+
+
+def get_new_in_service(request: Request) -> NewInService:
+    """The "New in" service."""
+    return get_container(request).new_in
 
 
 def get_health_service(request: Request) -> HealthService:

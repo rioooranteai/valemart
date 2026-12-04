@@ -57,6 +57,13 @@ class ProductDetail(ProductCard):
         )
 
 
+class ProductListResponse(BaseModel):
+    """``GET /products``: the "New in" grid."""
+
+    count: int
+    results: list[ProductCard]
+
+
 class DepartmentOut(BaseModel):
     """One store department."""
 

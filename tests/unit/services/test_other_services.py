@@ -5,6 +5,7 @@ from app.services.health.service import HealthService
 from app.services.product.catalog import DEPARTMENTS, department_by_slug
 from app.services.product.service import ProductService
 from app.services.recommendation.service import RecommendationService
+from app.services.search.model import Source
 from app.tools.vector_index.base import VectorIndexUnavailable
 
 
@@ -33,17 +34,32 @@ def test_departments_cover_the_five_index_groups():
 
 
 # ── recommendation ──────────────────────────────────────────────────────────────────
-def test_recommendations_exclude_the_product_and_use_its_stored_vector(tools):
-    hits = RecommendationService(tools["image_index"]).similar("0222222001", top_k=3)
-    assert len(hits) == 3
-    assert "0222222001" not in [h.product.product_id for h in hits]
-    query = tools["image_index"].queries[-1]
-    assert query["id"] == "0222222001#img" and "vector" not in query
-    assert tools["image_encoder"].calls == []  # no model runs
+def _recommendations(tools, **kwargs):
+    return RecommendationService(tools["image_index"], tools["text_index"], **kwargs)
+
+
+@pytest.mark.parametrize(("source", "index", "vector_id"), [
+    (Source.IMAGE, "image_index", "0222222001#img"),
+    (Source.TEXT, "text_index", "0222222001#txt"),
+])
+def test_recommendations_use_the_stored_vector_and_leave_out_every_colourway(tools, source, index, vector_id):
+    hits = _recommendations(tools).similar("0222222001", source=source, top_k=3)
+    # 0222222002 is the grey colourway of the same beanie: left out with the product itself.
+    assert sorted(h.product.product_id for h in hits) == ["0111586001", "0333333001", "0444444001"]
+    query = tools[index].queries[-1]
+    assert query["id"] == vector_id and "vector" not in query
+    assert query["filter"].not_equals == {"product_code": "0222222"}
+    assert tools["image_encoder"].calls == [] and tools["text_encoder"].calls == []  # no model runs
+
+
+def test_recommendations_cap_colourways_of_other_designs(tools):
+    hits = _recommendations(tools, max_per_design=1).similar("0111586001", source=Source.TEXT, top_k=4)
+    codes = [h.product.product_code for h in hits]
+    assert len(codes) == len(set(codes)) == 3  # one beanie colourway only
 
 
 def test_recommendations_errors(tools):
-    service = RecommendationService(tools["image_index"], max_results=5)
+    service = _recommendations(tools, max_results=5)
     with pytest.raises(NotFoundError):
         service.similar("0999999001", top_k=3)
     with pytest.raises(ValidationError):

@@ -30,6 +30,7 @@ def test_single_condition_is_not_wrapped_in_and():
 def test_conditions_are_combined_with_and_in_a_stable_order():
     flt = MetadataFilter(
         equals={"kind": "img", "category": "Hoodie"},
+        not_equals={"product_code": "0111586"},
         any_of={"colour": ("Black", "Grey")},
         exclude_product_ids=("0111586001",),
     )
@@ -37,6 +38,7 @@ def test_conditions_are_combined_with_and_in_a_stable_order():
         "$and": [
             {"category": {"$eq": "Hoodie"}},
             {"kind": {"$eq": "img"}},
+            {"product_code": {"$ne": "0111586"}},
             {"colour": {"$in": ["Black", "Grey"]}},
             {"product_id": {"$nin": ["0111586001"]}},
         ]

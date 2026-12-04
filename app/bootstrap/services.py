@@ -7,6 +7,7 @@ from app.bootstrap.tools import Tools
 from app.core.concurrency import ModelExecutor
 from app.core.config import AppConfig
 from app.services.health.service import HealthService
+from app.services.product.new_in import NewInService
 from app.services.product.service import ProductService
 from app.services.recommendation.service import RecommendationService
 from app.services.search.retrieval import ImageRetriever, TextRetriever
@@ -38,12 +39,23 @@ def build_container(tools: Tools, config: AppConfig) -> Container:
             default_image_weight=config.DEFAULT_IMAGE_WEIGHT,
             max_query_chars=config.MAX_QUERY_CHARS,
             rrf_k=config.RRF_K,
+            max_per_design=config.MAX_COLOURWAYS_PER_DESIGN,
         ),
     )
     return Container(
         search=search,
-        recommendations=RecommendationService(tools.image_index, max_results=config.MAX_TOP_K),
+        recommendations=RecommendationService(
+            tools.image_index,
+            tools.text_index,
+            max_results=config.MAX_TOP_K,
+            max_per_design=config.MAX_COLOURWAYS_PER_DESIGN,
+        ),
         products=ProductService(tools.text_index, tools.image_store),
+        new_in=NewInService(
+            tools.text_index,
+            max_results=config.MAX_TOP_K,
+            max_per_design=config.MAX_COLOURWAYS_PER_DESIGN,
+        ),
         health=HealthService(
             tools.image_index,
             tools.text_index,

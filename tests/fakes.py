@@ -157,6 +157,8 @@ def _passes(metadata: Mapping[str, Any], flt: MetadataFilter | None) -> bool:
         return True
     if any(metadata.get(k) != v for k, v in flt.equals.items()):
         return False
+    if any(metadata.get(k) == v for k, v in flt.not_equals.items()):
+        return False
     if any(metadata.get(k) not in vs for k, vs in flt.any_of.items()):
         return False
     return metadata.get("product_id") not in set(flt.exclude_product_ids)

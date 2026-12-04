@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 from app.core.concurrency import ModelExecutor
 from app.services.health.service import HealthService
+from app.services.product.new_in import NewInService
 from app.services.product.service import ProductService
 from app.services.recommendation.service import RecommendationService
 from app.services.search.service import SearchService
@@ -24,8 +25,9 @@ class Container:
 
     Attributes:
         search: Search by words, photo or both.
-        recommendations: "More like this".
+        recommendations: The two rows of a product page.
         products: Product details and departments.
+        new_in: The "New in" grid.
         health: Readiness and statistics.
         images: Product photos (served by ``GET /images/{product_id}``).
         executor: Thread pool for model and index calls; closed with the container.
@@ -34,6 +36,7 @@ class Container:
     search: SearchService
     recommendations: RecommendationService
     products: ProductService
+    new_in: NewInService
     health: HealthService
     images: BaseImageStore
     executor: ModelExecutor

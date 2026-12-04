@@ -32,6 +32,8 @@ def to_pinecone_filter(metadata_filter: MetadataFilter | None) -> dict[str, Any]
     clauses: list[dict[str, Any]] = []
     for name in sorted(metadata_filter.equals):
         clauses.append({name: {"$eq": metadata_filter.equals[name]}})
+    for name in sorted(metadata_filter.not_equals):
+        clauses.append({name: {"$ne": metadata_filter.not_equals[name]}})
     for name in sorted(metadata_filter.any_of):
         clauses.append({name: {"$in": list(metadata_filter.any_of[name])}})
     if metadata_filter.exclude_product_ids:

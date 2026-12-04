@@ -16,10 +16,26 @@ def test_product_errors(client, pid, status, code):
     assert response.status_code == status and response.json()["error"]["code"] == code
 
 
-def test_recommendations(client):
-    body = client.get(f"{PREFIX}/products/0222222001/recommendations", params={"top_k": 3}).json()
+@pytest.mark.parametrize("source", ["image", "text"])
+def test_recommendations(client, source):
+    params = {"top_k": 3, "source": source}
+    body = client.get(f"{PREFIX}/products/0222222001/recommendations", params=params).json()
+    assert body["source"] == source and body["count"] == 3
+    # Neither the product nor its other colourway (0222222002).
+    assert not {"0222222001", "0222222002"} & {r["product"]["product_id"] for r in body["results"]}
+
+
+def test_recommendations_reject_an_unknown_source(client):
+    response = client.get(f"{PREFIX}/products/0222222001/recommendations", params={"source": "audio"})
+    assert response.status_code == 422
+
+
+def test_new_in(client):
+    body = client.get(f"{PREFIX}/products", params={"limit": 3}).json()
     assert body["count"] == 3
-    assert "0222222001" not in [r["product"]["product_id"] for r in body["results"]]
+    assert [r["product_id"] for r in body["results"]] == ["0444444001", "0333333001", "0222222002"]
+    women = client.get(f"{PREFIX}/products", params={"department": "women"}).json()
+    assert [r["product_id"] for r in women["results"]] == ["0111586001"]
 
 
 def test_departments(client):

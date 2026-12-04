@@ -22,7 +22,6 @@ dependencies = [
 
     # Vector index & reranker (Pinecone). The gRPC extra is the fast query path.
     "pinecone[grpc]==8.0.0",
-    "httpx==0.28.1",                  # Pinecone REST calls the SDK gets wrong (see tools/vector_index/pinecone/rest.py)
 
     # Models: SigLIP 2 (images) and BGE-M3 (text). PyTorch comes from the `cpu` or `gpu` extra.
     "transformers==5.0.0",
@@ -42,6 +41,7 @@ gpu = ["torch==2.8.0", "torchvision==0.23.0"]
 dev = [
     "ruff>=0.8",
     "pytest>=8.3",
+    "httpx==0.28.1",                  # FastAPI/Starlette TestClient
 ]
 # Offline tools in devtools/ (index building, dataset download). Not needed to serve the API.
 devtools = [

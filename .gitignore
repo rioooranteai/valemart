@@ -1,0 +1,22 @@
+# Secrets: never commit. Copy .env.example to .env instead.
+.env
+
+# Environments and caches
+.venv/
+__pycache__/
+*.py[cod]
+.ruff_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Data and model files (downloaded or generated, large)
+data/
+models/
+*.part
+
+# Editors and OS
+.idea/
+.vscode/
+Thumbs.db
+.DS_Store

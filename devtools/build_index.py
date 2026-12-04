@@ -66,7 +66,13 @@ def main(argv: list[str] | None = None) -> int:
 
     from app.tools import factory
 
+    local = infra.VECTOR_INDEX_PROVIDER.lower() == "local"
+    if local and args.recreate:
+        logger.error("--recreate is for the hosted index; delete %s to rebuild the local one.", infra.local_index_dir)
+        return 2
     for kind in kinds:
+        if local:
+            break  # a local index is a folder, created by its first upsert
         if not args.dry_run and admin.ensure_index(
             app_config, secrets, _INDEX_NAME[kind], _DIMENSION[kind], args.cloud, args.region
         ):
@@ -74,7 +80,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.recreate and not args.dry_run:
             admin.clear_namespace(app_config, secrets, _INDEX_NAME[kind])
 
-    indexes = factory.build_vector_indexes(app_config, secrets)
+    indexes = factory.build_vector_indexes(app_config, secrets, infra.VECTOR_INDEX_PROVIDER, infra.local_index_dir)
+    logger.info("Vector index provider: %s.", infra.VECTOR_INDEX_PROVIDER)
     image_store = factory.build_image_store(app_config, infra.image_dir)
     documents = load_documents(dataset.ARTICLES_CSV)
     logger.info("%d products in %s.", len(documents), dataset.ARTICLES_CSV.name)

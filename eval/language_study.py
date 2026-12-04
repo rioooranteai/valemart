@@ -44,6 +44,19 @@ logger = logging.getLogger(__name__)
 
 CANDIDATES = PROJECT_ROOT / "data" / "eval" / "v2" / "candidates"
 OUT = PROJECT_ROOT / "eval" / "results" / "v2" / "language"
+# The retriever that finds the 50 candidates. ``bge_m3`` is the app's (BGE-M3 + the text
+# index); ``siglip2_text`` is SigLIP 2's text tower on a local index of the same texts
+# (eval/siglip_text.py). Each keeps its own candidates and results.
+RETRIEVERS = {"bge_m3": "BGE-M3 + Pinecone", "siglip2_text": "SigLIP 2 text tower + local index"}
+RETRIEVER = "bge_m3"
+
+
+def _use_retriever(name: str) -> None:
+    global CANDIDATES, OUT, RETRIEVER  # noqa: PLW0603 - one switch for the whole run
+    RETRIEVER = name
+    if name != "bge_m3":
+        CANDIDATES = CANDIDATES.parent / f"candidates-{name}"
+        OUT = OUT / f"retriever-{name}"
 CHUNK = 100  # queries per chunk
 TOP = 10
 KEEP_METADATA = ("product_code", "category", "colour", "index_group", "text")
@@ -72,19 +85,25 @@ def _name(model: str) -> str:
 # ── step 1: candidates ────────────────────────────────────────────────────────
 
 
-def candidates(max_seconds: float) -> None:
+def candidates(max_seconds: float, chunks: int | None = None) -> None:
     """Retrieve the 50 candidates of every text, chunk by chunk; skips finished chunks."""
     from app.tools.encoders.torch_utils import resolve_device
     from app.tools.factory import build_text_encoder, build_vector_indexes
 
     data = load()
     CANDIDATES.mkdir(parents=True, exist_ok=True)
-    todo = [(n, qs) for n, qs in _chunks(data["queries"]) if not (CANDIDATES / f"{n:03d}.json").exists()]
+    todo = [(n, qs) for n, qs in _chunks(data["queries"])[:chunks] if not (CANDIDATES / f"{n:03d}.json").exists()]
     if not todo:
         logger.info("candidates: all chunks done")
         return
-    encoder = build_text_encoder(app_config, resolve_device(infra.MODEL_DEVICE))
-    index = build_vector_indexes(app_config, secrets).text
+    if RETRIEVER == "siglip2_text":
+        from eval import siglip_text
+
+        encoder = siglip_text.SigLIP2TextEncoder.load(resolve_device(infra.MODEL_DEVICE))
+        index = siglip_text.index()
+    else:
+        encoder = build_text_encoder(app_config, resolve_device(infra.MODEL_DEVICE))
+        index = build_vector_indexes(app_config, secrets, infra.VECTOR_INDEX_PROVIDER, infra.local_index_dir).text
     started = time.monotonic()
     for n, qs in todo:
         out = {}
@@ -146,9 +165,10 @@ def run(model: str, fp32: bool, max_seconds: float) -> None:
     data = load()
     out_dir = OUT / _name(model)
     out_dir.mkdir(parents=True, exist_ok=True)
-    todo = [(n, qs) for n, qs in _chunks(data["queries"]) if not (out_dir / f"{n:03d}.json").exists()]
+    todo = [(n, qs) for n, qs in _chunks(data["queries"])
+            if not (out_dir / f"{n:03d}.json").exists() and (CANDIDATES / f"{n:03d}.json").exists()]
     if not todo:
-        logger.info("%s: all chunks done", model)
+        logger.info("%s: all chunks with candidates done", model)
         return
     inner = None
     meta: dict = {"model": model}
@@ -272,7 +292,7 @@ def report() -> Path:  # noqa: C901, PLR0912, PLR0915 - one linear report
         "",
         f"Dataset {data['version']}, content `{data['content_sha256'][:12]}`; {len(queries)} queries "
         f"(A {len(by_part['A'])} type+colour, B {len(by_part['B'])} with department), each in English and "
-        "Indonesian (the same queries translated). Candidates: BGE-M3 + Pinecone, 50 per text, retrieved once. "
+        "Indonesian (the same queries translated). Candidates: " f"{RETRIEVERS[RETRIEVER]}" ", 50 per text, retrieved once. "
         "Every reranker reorders the same candidates; the application's own colourway cap and top 10 follow.",
         "",
         "Scores: share of the top 10 that match. **Strict**: exact product type, colour (and department in "
@@ -440,6 +460,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="step", required=True)
     c = sub.add_parser("candidates")
     c.add_argument("--max-seconds", type=float, default=480)
+    c.add_argument("--chunks", type=int, default=None, help="Only the first N chunks of 100 queries (a pilot).")
     r = sub.add_parser("run")
     r.add_argument("model")
     r.add_argument("--fp32", action="store_true")
@@ -447,10 +468,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     t = sub.add_parser("tokens")
     t.add_argument("models", nargs="+")
     sub.add_parser("report")
+    parser.add_argument("--retriever", choices=tuple(RETRIEVERS), default="bge_m3")
     args = parser.parse_args(argv)
+    _use_retriever(args.retriever)
     logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stderr)
     if args.step == "candidates":
-        candidates(args.max_seconds)
+        candidates(args.max_seconds, args.chunks)
     elif args.step == "run":
         run(args.model, args.fp32, args.max_seconds)
     elif args.step == "tokens":

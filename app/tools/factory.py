@@ -96,12 +96,16 @@ class VectorIndexes:
     text: BaseVectorIndex
 
 
-def build_vector_indexes(config: AppConfig, secrets: Secrets) -> VectorIndexes:
-    """Connect to the image and text indexes named by ``VECTOR_INDEX_PROVIDER``.
+def build_vector_indexes(
+    config: AppConfig, secrets: Secrets, provider: str = "pinecone", local_dir: Path | None = None
+) -> VectorIndexes:
+    """Connect to the image and text indexes of a provider.
 
     Args:
         config: Application constants (index names, namespace, dimensions).
         secrets: Credentials.
+        provider: ``pinecone`` or ``local`` (``Infra.VECTOR_INDEX_PROVIDER``).
+        local_dir: Folder of the local indexes (``Infra.local_index_dir``); for ``local``.
 
     Returns:
         Both index handles. No request is sent yet; the readiness check does that.
@@ -109,7 +113,18 @@ def build_vector_indexes(config: AppConfig, secrets: Secrets) -> VectorIndexes:
     Raises:
         ValueError: For an unknown provider.
     """
-    provider = config.VECTOR_INDEX_PROVIDER.lower()
+    provider = provider.lower()
+    if provider == "local":
+        from app.tools.vector_index.local import LocalVectorIndex
+
+        if local_dir is None:
+            raise ValueError("The local vector index needs local_dir.")
+        return VectorIndexes(
+            image=LocalVectorIndex(local_dir / config.PINECONE_IMAGE_INDEX, name=config.PINECONE_IMAGE_INDEX,
+                                   dimension=config.IMAGE_EMBEDDING_DIM),
+            text=LocalVectorIndex(local_dir / config.PINECONE_TEXT_INDEX, name=config.PINECONE_TEXT_INDEX,
+                                  dimension=config.TEXT_EMBEDDING_DIM),
+        )
     if provider == "pinecone":
         from pinecone.grpc import PineconeGRPC
 

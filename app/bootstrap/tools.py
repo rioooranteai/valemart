@@ -59,8 +59,10 @@ def build_tools(config: AppConfig, secrets: Secrets, infra: Infra) -> Tools:
     # Imported here: torch_utils imports PyTorch, which the API tests never need.
     from app.tools.encoders.torch_utils import resolve_device
 
-    with timed("connect.vector_indexes", logger, logging.INFO):
-        indexes = factory.build_vector_indexes(config, secrets)
+    with timed(f"connect.vector_indexes ({infra.VECTOR_INDEX_PROVIDER})", logger, logging.INFO):
+        indexes = factory.build_vector_indexes(
+            config, secrets, infra.VECTOR_INDEX_PROVIDER, infra.local_index_dir
+        )
     image_store = factory.build_image_store(config, infra.image_dir)
     if image_store.count() == 0:
         logger.warning(

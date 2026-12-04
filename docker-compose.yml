@@ -16,6 +16,7 @@ x-env: &env
   DATA_DIR: /data
   # pinecone (hosted, monthly quota) or local (same model on the device, ~1.1 GB GPU fp16)
   RERANKER_PROVIDER: ${RERANKER_PROVIDER:-pinecone}
+  VECTOR_INDEX_PROVIDER: ${VECTOR_INDEX_PROVIDER:-pinecone}
 
 x-api: &api
   environment:

@@ -68,6 +68,9 @@ class Infra(BaseSettings):
         RERANKER_PROVIDER: ``pinecone`` (hosted: no local memory, but a network round trip
             and a monthly quota) or ``local`` (the same model on ``MODEL_DEVICE``: ~1.1 GB
             of GPU memory in fp16, no quota). Per machine, because it depends on the GPU.
+        VECTOR_INDEX_PROVIDER: ``pinecone`` (the hosted indexes) or ``local`` (an exact copy
+            searched in memory, built with ``devtools.build_index``; no network, no quota).
+        LOCAL_INDEX_DIR: Folder of the local indexes. Defaults to ``DATA_DIR/local_index``.
         WEB_APP_DIR: Static web app served at ``/``; unset or missing serves the API only.
     """
 
@@ -77,12 +80,19 @@ class Infra(BaseSettings):
     IMAGE_DIR: Path | None = None
     MODEL_DEVICE: str = "auto"
     RERANKER_PROVIDER: str = "pinecone"
+    VECTOR_INDEX_PROVIDER: str = "pinecone"
+    LOCAL_INDEX_DIR: Path | None = None
     WEB_APP_DIR: Path | None = PROJECT_ROOT / "web-app"
 
     @property
     def image_dir(self) -> Path:
         """The product image folder, falling back to ``DATA_DIR/hm/images``."""
         return self.IMAGE_DIR or self.DATA_DIR / "hm" / "images"
+
+    @property
+    def local_index_dir(self) -> Path:
+        """The local index folder, falling back to ``DATA_DIR/local_index``."""
+        return self.LOCAL_INDEX_DIR or self.DATA_DIR / "local_index"
 
 
 @dataclass(frozen=True)
@@ -92,8 +102,8 @@ class AppConfig:
     # ── Tool providers (app/tools/factory.py picks the implementation) ─────────
     IMAGE_ENCODER_PROVIDER: str = "siglip2"
     TEXT_ENCODER_PROVIDER: str = "bge_m3"
-    VECTOR_INDEX_PROVIDER: str = "pinecone"
-    # The reranker provider is per machine: Infra.RERANKER_PROVIDER.
+    # The vector index and reranker providers are per machine: Infra.VECTOR_INDEX_PROVIDER
+    # and Infra.RERANKER_PROVIDER.
     IMAGE_STORE_PROVIDER: str = "local"
 
     # ── Image encoder: SigLIP 2 ───────────────────────────────────────────────

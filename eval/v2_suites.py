@@ -252,14 +252,19 @@ def report() -> Path:  # noqa: C901, PLR0915 - one linear report
         L += [f"Recommendations: {len(res)} of {len(data['recommendations']) * 2} rows done.", ""]
 
     res = _results("timing")
-    if len(res) == len(data["timing"]):
+    if res:
         rows = list(res.values())
+        partial = "" if len(rows) == len(data["timing"]) else (
+            f" **Partial: {len(rows)} of {len(data['timing'])} items** (the first {len(rows) // CHUNK['timing']} chunks "
+            "of the frozen timing set). The run stopped when Pinecone refused reads (monthly egress limit "
+            "of the plan) and was not continued.")
         names = {"words_en": "Words, English", "words_id": "Words, Indonesian", "photo": "Photo",
                  "photo_words_en": "Photo + words, English", "photo_words_id": "Photo + words, Indonesian"}
         cols = ("min", "mean", "median", "p90", "p95", "p99", "max")
         not_rr = sum(not r[m]["reranked"] for r in rows for m in MODES if m != "photo")
         L += [f"## Timing ({len(rows)} items, every mode on the same items, modes interleaved)", "",
-              f"In process, ms. Un-reranked word searches: {not_rr} (must be 0).", ""]
+              f"In process, ms. Un-reranked word searches: {not_rr} (must be 0). Reranker: local "
+              "BAAI/bge-reranker-v2-m3 (fp16, GPU); the Pinecone rerank quota was used up." + partial, ""]
         for mode in MODES:
             stage_names: list[str] = []
             for r in rows:

@@ -1,7 +1,9 @@
 # Test plan v2: standard dataset v2 and the multilingual drop
 
 Status: the multilingual study (sections 4 and 5) ran on 2026-12-04; results in
-`eval/results/v2/language/REPORT.md`. Section 6 has not run yet.
+`eval/results/v2/language/REPORT.md`. Section 6 ran on 2026-12-04/05 (`eval/results/v2/REPORT.md`):
+photo and recommendations complete; timing stopped at 450 of 1,000 items (Pinecone read
+limit) and was not continued. Summary: `eval/EVALUATION.md`, section 14.
 
 ## 1. The question
 

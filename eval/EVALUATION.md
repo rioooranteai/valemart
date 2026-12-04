@@ -2,7 +2,8 @@
 
 Every evaluation, check and profile run on the rebuilt Vale Mart (branch
 `refactor/argos-structure`), in one place, in the order it was done. All figures were
-measured on 2026-12-04 unless stated otherwise.
+measured on 2026-12-04 unless stated otherwise. Sections 1 to 13 use the first,
+smaller samples; section 14 repeats the tests on the frozen dataset v2.
 
 - Machine: laptop with an Intel Tiger Lake CPU (family 6 model 140), 16 GB RAM, NVIDIA GeForce
   RTX 3050 Laptop GPU (4 GB), home internet to Pinecone's cloud.
@@ -29,6 +30,7 @@ measured on 2026-12-04 unless stated otherwise.
 11. [Incidents and corrections](#11-incidents-and-corrections)
 12. [Not tested yet](#12-not-tested-yet)
 13. [How to reproduce](#13-how-to-reproduce)
+14. [Test plan v2: standard dataset v2](#14-test-plan-v2-standard-dataset-v2)
 
 ---
 
@@ -67,6 +69,10 @@ Main findings:
 - `bge-reranker-v2-m3` is not the best reranker for every query: two small English
   MiniLM cross-encoders score about 3 points higher on English queries and are 6 times
   faster, but about 10 points lower on Indonesian ones (section 8.4).
+- On dataset v2 (section 14), Indonesian loses 45 to 73 points with every reranker. The
+  vector search already misses the right products for 27% of Indonesian queries, an
+  English reranker makes it worse, and the small multilingual rerankers do not help.
+  Translating the query to English first restores English-level scores.
 
 ---
 
@@ -506,6 +512,8 @@ on distorted photos.
 | First local-reranker eval stopped by low system memory | no results | cause found and fixed (section 8.2), then run to completion |
 | Download of the remaining benchmark rerankers stopped by low system memory | 4 of 7 selected models not run | listed as not run (section 8.4); the comparison was closed there |
 | Earlier guess that fp16 caused the -0.9 points to Pinecone | wrong | fp32 measured: identical ranking (section 8.4) |
+| Early look (8 queries) said Indonesian colours were mostly right | wrong: the sample had only black and white | the full v2 study measured each word isolated (section 14.2) |
+| Pinecone's monthly read egress limit (1 GB) used up during the v2 timing run | 450 of 1,000 timing items; reads (and so the app's search) refused until the limit resets | reported as partial (section 14.6), not continued |
 
 No committed quality figure was affected by the quota: the text and Indonesian suites stop
 on any un-reranked query, and the logs of the full, photo and latency runs show no rerank
@@ -522,7 +530,10 @@ failure.
 - The Docker container until it serves a search, and the GPU image.
 - Shoppers' own photos (street or phone photos), as opposed to catalogue photos.
 - Rebuilding the image index with the current encoder (needs a write to Pinecone).
-- Four selected rerankers (section 8.4) and rerankers on descriptive, non-keyword queries.
+- Rerankers on descriptive, non-keyword queries.
+- The remaining 550 items of the v2 timing set (section 14.6).
+- A translate-first step with a dictionary built independently of the test set (E6 is an
+  upper bound only).
 
 ---
 
@@ -547,3 +558,110 @@ Commits behind these results: `1587de2` (eval suites), `7ec60b9` (photo per cond
 `e0c4f45` (fair speed comparison), `76d0278` (latency profile), `0c5ff75` (local
 reranker), `70c73b7` (SigLIP memory fix), `6c92413` (local-reranker results), `46ed70b` (reranker
 comparison).
+
+---
+
+## 14. Test plan v2: standard dataset v2
+
+Plan: `eval/TEST_PLAN.md`. Dataset: `eval/dataset/v2.json` (seed 2026, content
+`2558ba581e5d`), frozen before any run and read by every v2 test. Raw results and full
+reports: `eval/results/v2/language/REPORT.md` (sections 14.1 to 14.3) and
+`eval/results/v2/REPORT.md` (sections 14.4 to 14.6). Measured 2026-12-04 and 2026-12-05.
+The figures here replace the earlier samples where they differ: same app, larger and
+fixed test sets, the same queries in English and Indonesian.
+
+### 14.1 Words in English and Indonesian, six rerankers (962 queries)
+
+Each Indonesian query is the English one translated with the dictionary of
+`eval/dataset/taxonomy.py`. All rerankers reorder the same 50 BGE-M3 candidates per
+text, then the app's colourway cap and top 10 apply. **Strict**: exact product type and
+colour (and department in part B); **category**: one of 31 categories, as a shopper
+would accept it. Part A: 367 type + colour queries; part B: 595 with a department.
+
+| Reranker | Size | EN, A strict | ID, A strict | ID, A category | EN, B strict | ID, B strict | Rerank ms (median) |
+|---|---|---|---|---|---|---|---|
+| none (vector order) | | 76.4% | 23.0% | 28.1% | 72.2% | 26.4% | |
+| ms-marco-MiniLM-L-6-v2 (English) | 23M | **89.6%** | 16.7% | 20.8% | 84.9% | 16.4% | 43 |
+| ms-marco-MiniLM-L-12-v2 (English) | 33M | 89.6% | 17.0% | 21.4% | 84.3% | 17.2% | 65 |
+| mmarco-mMiniLMv2-L12-H384-v1 (multilingual) | 118M | 84.9% | 23.3% | 28.3% | 83.1% | 27.1% | 69 |
+| mMiniLM-L6-v2-mmarco-v2 (multilingual) | 107M | 75.6% | 21.1% | 25.4% | 78.4% | 21.6% | 46 |
+| bge-reranker-v2-m3 (multilingual, reference) | 568M | 87.1% | **30.3%** | 35.7% | 82.5% | **35.2%** | 344 |
+
+95% intervals and category scores for every cell are in the language report. Indonesian
+minus English is between -45 and -73 points in every configuration (paired, p < 0.001).
+No reranker holds up in Indonesian; the small multilingual ones are no better than no
+reranker at all.
+
+### 14.2 Why Indonesian drops
+
+- **The vector search (E1).** For 27% of the Indonesian type + colour queries, none of
+  the 50 candidates is a right product (English: 1%); the mean number of right products
+  among them falls from 24.6 to 8.5.
+- **Both stages lose (E2, swap).** The English query on Indonesian candidates reaches
+  about 47%; the Indonesian query on English candidates 45 to 59%, depending on the
+  reranker.
+- **English rerankers make it worse (E5).** MiniLM's English vocabulary splits
+  Indonesian words into meaningless pieces (kemeja -> `ke ##me ##ja`); it ranks below the
+  vector order (16.7% vs 23.0%). This is where the "16%" came from.
+- **Per word, isolated (E3, E4; vector order).** Words close to English cost almost
+  nothing (hoodie, jumpsuit, sweter, jaket, blazer: 0 to -5 points); native words
+  collapse (sandal jepit, dasi, kalung, rok, kaos, mantel, kupluk, syal, kemeja, topi:
+  -50 to -95). Colour words cost more than type words on average: merah muda, ungu,
+  toska, kuning, krem, cokelat and abu-abu fall below 7%, while hitam, khaki, putih,
+  hijau and merah hold. (An earlier 8-query look had said colours were mostly right;
+  that sample only had black and white.)
+- **Word order does not matter (E3).** "sandals black" scores like "black sandals".
+- **Translating first works (E6).** The same words in English, in Indonesian order,
+  reach 90.2% with MiniLM-L-6 and 88.9% with bge-reranker-v2-m3. This is an upper bound
+  (the dictionary is the one that made the queries); real queries would use words
+  outside it.
+
+### 14.3 Tokenizers (E5)
+
+All multilingual models and BGE-M3 share one SentencePiece vocabulary (about 2 pieces per
+word in both languages, no unknown tokens); the English MiniLMs need 1.7 pieces per
+English word and 2.9 per Indonesian word. Splitting alone does not explain the drop: the
+multilingual models read the words whole and still fail on the native words.
+
+### 14.4 Search with a photo (1,300 photos, each condition separately)
+
+| Photo | Exact product first | Exact in top 10 | Same design first | Same category first |
+|---|---|---|---|---|
+| As in the catalogue | 99.8% | 100.0% | 99.9% | 100.0% |
+| Cropped (75-90% per side) | 96.5% | 99.8% | 96.8% | 99.5% |
+| Rotated (5-15 degrees) | 90.8% | 98.5% | 91.3% | 98.8% |
+| Blurred (1-2 px) | 99.8% | 100.0% | 99.8% | 100.0% |
+| Cropped + rotated + blurred | 86.4% (84.5 to 88.2) | 97.4% | 87.1% | 97.4% |
+
+The earlier 300-photo sample (section 4) had 83.7% for the combined condition; on
+1,300 photos it is 86.4%, inside the earlier interval. It is the only figure below 90%.
+
+### 14.5 Recommendations (1,000 products, 5 per row)
+
+| Row | Same exact type | Same category | Own colourways shown | Rows short of 5 |
+|---|---|---|---|---|
+| Looks like this (photo vectors) | 75.3% (73.3 to 77.2) | 81.8% | 0 | 0 |
+| You may also like (text vectors) | 87.7% (86.3 to 89.1) | 91.8% | 0 | 2 |
+
+### 14.6 Timing (partial: 450 of 1,000 items)
+
+The timing run stopped after 9 of 20 chunks: Pinecone refused all reads with
+`RESOURCE_EXHAUSTED`, the plan's monthly read egress limit (1 GB) being used up. It was
+not continued; the figures below are the first 450 items of the frozen set, every mode
+on the same items, interleaved. Local reranker (the hosted rerank quota was already
+used up); no word search went un-reranked.
+
+| Mode | median | p90 | p95 | p99 | max | over HTTP, median |
+|---|---|---|---|---|---|---|
+| Words, English | 645 | 848 | 936 | 2,244 | 3,944 | 650 |
+| Words, Indonesian | 657 | 837 | 900 | 973 | 1,058 | 662 |
+| Photo | 317 | 554 | 564 | 1,586 | 1,906 | 337 |
+| Photo + words, English | 666 | 836 | 906 | 1,064 | 1,196 | 679 |
+| Photo + words, Indonesian | 680 | 848 | 923 | 1,030 | 1,257 | 702 |
+
+ms, in process unless stated. Per stage (median): text encode 19, image encode 38,
+Pinecone query 274 to 276 (p90 about 500), local rerank 338 to 356, fusion 1, photo
+decode 11, API overhead 5 to 19. The language does not change the time. The two
+Pinecone queries and the reranker make up over 90% of a search; the models on the GPU
+under 10%. In photo + words the branches run in parallel, so stage shares add up to more
+than 100%.

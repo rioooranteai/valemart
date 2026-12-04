@@ -61,7 +61,6 @@ def build_tools(config: AppConfig, secrets: Secrets, infra: Infra) -> Tools:
 
     with timed("connect.vector_indexes", logger, logging.INFO):
         indexes = factory.build_vector_indexes(config, secrets)
-    reranker = factory.build_reranker(config, secrets)
     image_store = factory.build_image_store(config, infra.image_dir)
     if image_store.count() == 0:
         logger.warning(
@@ -76,6 +75,8 @@ def build_tools(config: AppConfig, secrets: Secrets, infra: Infra) -> Tools:
         image_encoder = factory.build_image_encoder(config, device)
     with timed("load.text_encoder", logger, logging.INFO):
         text_encoder = factory.build_text_encoder(config, device)
+    with timed(f"load.reranker ({infra.RERANKER_PROVIDER})", logger, logging.INFO):
+        reranker = factory.build_reranker(config, secrets, infra.RERANKER_PROVIDER, device)
 
     return Tools(
         image_encoder=image_encoder,

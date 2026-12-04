@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 
 
 def warm_up(tools: Tools) -> None:
-    """Encode one blank photo and one short text.
+    """Encode one blank photo and one short text, and warm up a local reranker.
 
     A failure is logged, not raised: the models are loaded, and a real request will
     report its own error if something is wrong.
@@ -33,6 +33,8 @@ def warm_up(tools: Tools) -> None:
             tools.image_encoder.encode_one(Image.new("RGB", (256, 256), "white"))
         with timed("warmup.text_encoder", logger, logging.INFO):
             tools.text_encoder.encode_one("warm up")
+        with timed("warmup.reranker", logger, logging.INFO):
+            tools.reranker.warm_up()
     except Exception:  # noqa: BLE001 - warm-up must never stop the startup
         logger.exception("Model warm-up failed; the first request will be slower.")
 

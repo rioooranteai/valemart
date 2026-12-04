@@ -65,6 +65,9 @@ class Infra(BaseSettings):
         IMAGE_DIR: Folder with one ``<product_id>.jpg`` per indexed product. Defaults to
             ``DATA_DIR/hm/images`` when unset.
         MODEL_DEVICE: ``auto`` (CUDA when available, else CPU), ``cuda`` or ``cpu``.
+        RERANKER_PROVIDER: ``pinecone`` (hosted: no local memory, but a network round trip
+            and a monthly quota) or ``local`` (the same model on ``MODEL_DEVICE``: ~1.1 GB
+            of GPU memory in fp16, no quota). Per machine, because it depends on the GPU.
         WEB_APP_DIR: Static web app served at ``/``; unset or missing serves the API only.
     """
 
@@ -73,6 +76,7 @@ class Infra(BaseSettings):
     DATA_DIR: Path = PROJECT_ROOT / "data"
     IMAGE_DIR: Path | None = None
     MODEL_DEVICE: str = "auto"
+    RERANKER_PROVIDER: str = "pinecone"
     WEB_APP_DIR: Path | None = PROJECT_ROOT / "web-app"
 
     @property
@@ -89,7 +93,7 @@ class AppConfig:
     IMAGE_ENCODER_PROVIDER: str = "siglip2"
     TEXT_ENCODER_PROVIDER: str = "bge_m3"
     VECTOR_INDEX_PROVIDER: str = "pinecone"
-    RERANKER_PROVIDER: str = "pinecone"
+    # The reranker provider is per machine: Infra.RERANKER_PROVIDER.
     IMAGE_STORE_PROVIDER: str = "local"
 
     # ── Image encoder: SigLIP 2 ───────────────────────────────────────────────
@@ -115,9 +119,17 @@ class AppConfig:
     # Seconds per Pinecone REST call before it counts as failed.
     PINECONE_TIMEOUT: float = 10.0
 
-    # ── Reranker (Pinecone Inference) ─────────────────────────────────────────
-    # Hosted by Pinecone, so it costs no local GPU memory. Measured: ~1 s for 50 texts.
+    # ── Reranker ──────────────────────────────────────────────────────────────
+    # Pinecone-hosted model. No local GPU memory; ~0.5 s for 50 texts (median, 2026-12-04);
+    # the free plan allows 500 rerank calls a month.
     RERANK_MODEL: str = "bge-reranker-v2-m3"
+    # The same model, run locally (RERANKER_PROVIDER=local).
+    LOCAL_RERANK_MODEL_NAME: str = "BAAI/bge-reranker-v2-m3"
+    # Truncation of one (query, product text) pair; Pinecone's limit for this model.
+    LOCAL_RERANK_MAX_TOKENS: int = 1024
+    # Pairs per forward pass: 50 candidates in 4 passes, within a 4 GB laptop GPU.
+    LOCAL_RERANK_BATCH_SIZE: int = 16
+    LOCAL_RERANK_FP16: bool = True
 
     # ── Search ────────────────────────────────────────────────────────────────
     # Candidates taken from the image index before ranking/fusion.

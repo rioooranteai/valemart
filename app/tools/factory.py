@@ -133,20 +133,35 @@ def build_vector_indexes(config: AppConfig, secrets: Secrets) -> VectorIndexes:
     raise _unknown("vector index", provider)
 
 
-def build_reranker(config: AppConfig, secrets: Secrets) -> BaseReranker:
-    """Create the reranker named by ``RERANKER_PROVIDER``.
+def build_reranker(
+    config: AppConfig, secrets: Secrets, provider: str, device: str = "cpu"
+) -> BaseReranker:
+    """Create the reranker named by ``provider`` (``Infra.RERANKER_PROVIDER``).
 
     Args:
-        config: Application constants (rerank model).
-        secrets: Credentials.
+        config: Application constants (rerank models, local batch size).
+        secrets: Credentials (Pinecone).
+        provider: ``pinecone`` or ``local``.
+        device: ``cuda`` or ``cpu`` for the local model (already resolved).
 
     Returns:
-        A reranker.
+        A reranker; a local one is loaded and ready.
 
     Raises:
         ValueError: For an unknown provider.
+        RerankError: If the local model cannot be loaded.
     """
-    provider = config.RERANKER_PROVIDER.lower()
+    provider = provider.lower()
+    if provider == "local":
+        from app.tools.reranker.local_reranker import LocalReranker
+
+        return LocalReranker.load(
+            model_name=config.LOCAL_RERANK_MODEL_NAME,
+            device=device,
+            max_tokens=config.LOCAL_RERANK_MAX_TOKENS,
+            batch_size=config.LOCAL_RERANK_BATCH_SIZE,
+            fp16=config.LOCAL_RERANK_FP16,
+        )
     if provider == "pinecone":
         from pinecone import Pinecone
 

@@ -14,6 +14,8 @@ x-env: &env
   PINECONE_API_KEY: ${PINECONE_API_KEY:?set PINECONE_API_KEY in .env}
   ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:8000,http://127.0.0.1:8000}
   DATA_DIR: /data
+  # pinecone (hosted, monthly quota) or local (same model on the device, ~1.1 GB GPU fp16)
+  RERANKER_PROVIDER: ${RERANKER_PROVIDER:-pinecone}
 
 x-api: &api
   environment:

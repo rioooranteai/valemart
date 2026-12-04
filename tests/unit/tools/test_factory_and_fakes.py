@@ -20,13 +20,17 @@ from tests.fakes import (
         ("IMAGE_ENCODER_PROVIDER", lambda c: factory.build_image_encoder(c, "cpu")),
         ("TEXT_ENCODER_PROVIDER", lambda c: factory.build_text_encoder(c, "cpu")),
         ("VECTOR_INDEX_PROVIDER", lambda c: factory.build_vector_indexes(c, Secrets(_env_file=None))),
-        ("RERANKER_PROVIDER", lambda c: factory.build_reranker(c, Secrets(_env_file=None))),
         ("IMAGE_STORE_PROVIDER", lambda c: factory.build_image_store(c, None)),
     ],
 )
 def test_unknown_providers_are_rejected(field, build):
     with pytest.raises(ValueError, match="Unknown"):
         build(replace(AppConfig(), **{field: "nope"}))
+
+
+def test_unknown_reranker_provider_is_rejected():
+    with pytest.raises(ValueError, match="Unknown"):
+        factory.build_reranker(AppConfig(), Secrets(_env_file=None), "nope")
 
 
 def test_local_image_store_is_built_from_the_image_dir(tmp_path):

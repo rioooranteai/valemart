@@ -38,6 +38,12 @@ class BaseReranker(ABC):
     def model(self) -> str:
         """Model identifier, for logs."""
 
+    def warm_up(self) -> None:  # noqa: B027 - optional hook, a no-op by default
+        """Prepare for the first request.
+
+        Default: nothing. A hosted reranker needs no warm-up, and a call would spend quota.
+        """
+
     @abstractmethod
     def rerank(self, query: str, documents: Sequence[str], top_n: int) -> list[RerankHit]:
         """Score candidate texts against a query.

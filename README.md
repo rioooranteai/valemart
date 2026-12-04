@@ -162,6 +162,16 @@ score(p) = α / (60 + rank_photo(p))  +  (1 − α) / (60 + rank_words(p))
 `α` is the "More photo / More words" slider (default 0.5). A product found by both branches rises
 to the top.
 
+**Reranker provider.** `RERANKER_PROVIDER=pinecone` (default) calls the model Pinecone
+hosts: no local memory, but a network round trip and, on the free plan, 500 rerank calls a
+month. `RERANKER_PROVIDER=local` runs the same model, `BAAI/bge-reranker-v2-m3`, on
+`MODEL_DEVICE` (about 1.1 GB of GPU memory in fp16, downloaded on first start), with no
+quota. Search code does not change: both implement `BaseReranker`.
+
+```bash
+RERANKER_PROVIDER=local uv run uvicorn app.main:app      # PowerShell: $env:RERANKER_PROVIDER="local"
+```
+
 **Degradation.** If the reranker is down, text results keep the vector order and the
 response says `"reranked": false` instead of failing. If Pinecone is down, the API answers
 503 with `"retryable": true`, and `/health/ready` reports which index is unreachable.
@@ -217,7 +227,7 @@ app/
 │   ├── factory.py          #   the only place that picks implementations
 │   ├── encoders/           #   SigLIP 2 (photos), BGE-M3 ([CLS], text)
 │   ├── vector_index/       #   contract + pinecone/ (index, filters, mapping, errors)
-│   ├── reranker/           #   Pinecone Inference
+│   ├── reranker/           #   Pinecone Inference or local cross-encoder
 │   └── image_store/        #   local folder, product ID only (no paths from clients)
 ├── services/
 │   ├── upstream.py         #   tool errors → domain errors, in one place
@@ -295,8 +305,9 @@ the indexes only. Each run is saved in `eval/results/<date>.md` and `.json`.
 
 Queries only use type and colour pairs with at least 10 matching products, so a perfect
 top 10 is always possible. `--only text,photo` runs some suites, `--limit 5` makes a quick
-smoke run. Note that each reranked query is one request to Pinecone's rerank API (about
-360 per full run), which counts against the plan's quota.
+smoke run. With the Pinecone reranker, each reranked query is one request to its rerank
+API (about 360 per full run), which counts against the plan's quota; with
+`RERANKER_PROVIDER=local` the eval uses no quota.
 
 ---
 
@@ -307,7 +318,7 @@ Settings are split by who changes them (`app/core/config.py`):
 | Kind | Where | Examples |
 |---|---|---|
 | **Secrets** | `.env` | `PINECONE_API_KEY`, `ALLOWED_ORIGINS` |
-| **Infrastructure** | OS environment (set by Docker) | `DATA_DIR`, `IMAGE_DIR`, `MODEL_DEVICE` (`auto`/`cuda`/`cpu`), `WEB_APP_DIR` |
+| **Infrastructure** | OS environment (set by Docker) | `DATA_DIR`, `IMAGE_DIR`, `MODEL_DEVICE` (`auto`/`cuda`/`cpu`), `RERANKER_PROVIDER` (`pinecone`/`local`), `WEB_APP_DIR` |
 | **Application constants** | code (`AppConfig`) | model and index names, candidates, RRF k, limits |
 
 Constants live in code on purpose: they change with the code that depends on them and are

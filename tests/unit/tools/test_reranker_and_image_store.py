@@ -83,3 +83,58 @@ def test_load_returns_rgb_and_raises_on_a_corrupt_file(store):
 def test_count(store, tmp_path):
     assert store.count() == 2
     assert LocalImageStore(tmp_path / "missing").count() == 0
+
+
+class _Tokenizer:
+    def __init__(self):
+        self.calls = []
+
+    def __call__(self, queries, texts, **kwargs):
+        import torch
+
+        self.calls.append((list(queries), list(texts), kwargs))
+        # The "logit" of each pair is the text length, so longer texts rank higher.
+        return {"input_ids": torch.tensor([[float(len(t))] for t in texts])}
+
+
+class _CrossEncoder:
+    def __call__(self, input_ids):
+        return SimpleNamespace(logits=input_ids)
+
+
+def _local(batch_size=2):
+    from app.tools.reranker.local_reranker import LocalReranker
+
+    tokenizer = _Tokenizer()
+    reranker = LocalReranker(
+        _CrossEncoder(), tokenizer, model_name="m", device="cpu", max_tokens=8, batch_size=batch_size
+    )
+    return reranker, tokenizer
+
+
+def test_local_reranker_scores_pairs_in_batches_and_sorts():
+    reranker, tokenizer = _local(batch_size=2)
+    hits = reranker.rerank("q", ["aa", "a", "aaaa", "aaa", "aaaaa"], top_n=3)
+    assert [h.index for h in hits] == [4, 2, 3]
+    assert all(0 < h.score < 1 for h in hits)  # sigmoid, as Pinecone reports
+    assert len(tokenizer.calls) == 3  # 5 pairs in batches of 2
+    queries, _, kwargs = tokenizer.calls[0]
+    assert queries == ["q", "q"] and kwargs["truncation"] is True and kwargs["max_length"] == 8
+    assert reranker.model == "m (local, cpu)"
+
+
+def test_local_reranker_wraps_failures_and_skips_empty_input():
+    from app.tools.reranker.local_reranker import LocalReranker
+
+    reranker, _ = _local()
+    assert reranker.rerank("q", [], top_n=5) == []
+    broken = LocalReranker(
+        lambda **_: 1 / 0, _Tokenizer(), model_name="m", device="cpu", max_tokens=8, batch_size=4
+    )
+    with pytest.raises(RerankError, match="Local rerank"):
+        broken.rerank("q", ["a"], top_n=1)
+
+
+def test_pinecone_reranker_needs_no_warm_up_call():
+    client = SimpleNamespace(inference=None)  # any call would fail
+    PineconeReranker(client, model="m").warm_up()

@@ -1,13 +1,57 @@
-version: '3.8'
+# Vale Mart: API + web app on http://localhost:8000
+#
+#   docker compose --profile gpu up --build     # NVIDIA GPU (driver >= 575 + Container Toolkit)
+#   docker compose --profile cpu up --build     # no GPU (slower search)
+#
+# Before the first run: copy .env.example to .env and set PINECONE_API_KEY, and download
+# the product photos into ./data/hm/images (README, "Data"). The first start downloads
+# the two models (~3 GB) into the `models` volume; later starts reuse them.
+
+# Only the variables the API reads are passed in. Compose takes their values from .env
+# (or the shell); the rest of .env, such as the Kaggle token for devtools, stays outside
+# the container.
+x-env: &env
+  PINECONE_API_KEY: ${PINECONE_API_KEY:?set PINECONE_API_KEY in .env}
+  ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:8000,http://127.0.0.1:8000}
+  DATA_DIR: /data
+
+x-api: &api
+  environment:
+    <<: *env
+    MODEL_DEVICE: auto
+  volumes:
+    - ./data:/data:ro                   # product photos: data/hm/images/<id>.jpg
+    - models:/models                    # Hugging Face model cache
+  ports:
+    - "8000:8000"
+  restart: unless-stopped
 
 services:
-  backend-api:
-    build: .
-    container_name: fashion_recommender_api
-    ports:
-      - "8000:8000"
-    volumes:
-      - ./data:/app/data
-    env_file:
-      - .env
-    restart: unless-stopped
+  api-gpu:
+    <<: *api
+    profiles: [gpu]
+    build:
+      context: .
+      args: { TORCH: gpu }
+    image: valemart:gpu
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  api-cpu:
+    <<: *api
+    profiles: [cpu]
+    build:
+      context: .
+      args: { TORCH: cpu }
+    image: valemart:cpu
+    environment:
+      <<: *env
+      MODEL_DEVICE: cpu
+
+volumes:
+  models:

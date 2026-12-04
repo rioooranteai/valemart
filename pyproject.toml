@@ -1,6 +1,6 @@
 [project]
 name = "valemart"
-version = "2.0.0"
+version = "3.0.0"
 description = "Vale Mart: multimodal fashion search (SigLIP 2 + BGE-M3 + Pinecone)"
 readme = "README.md"
 requires-python = ">=3.11,<3.14"

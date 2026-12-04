@@ -13,8 +13,8 @@ from dataclasses import dataclass
 from eval.catalogue import Item
 from eval.vocab import (
     COLOUR_WORDS,
-    INDONESIAN_COLOURS,
-    INDONESIAN_TYPES,
+    INDONESIAN_COLOUR_WORDS,
+    INDONESIAN_TYPE_WORDS,
     TYPE_WORDS,
     colour_matches,
     type_matches,
@@ -53,11 +53,14 @@ def english_queries(catalogue: Sequence[Item], n: int, seed: int, min_positives:
     return [Query(f"{c} {t}", t, c, (t, c)) for t, c in chosen]
 
 
-def indonesian_queries(catalogue: Sequence[Item], min_positives: int = 10) -> list[Query]:
-    """Every "<jenis> <warna>" pair from the portfolio's word lists with enough products."""
+def indonesian_queries(english: Sequence[Query]) -> list[Query]:
+    """The same queries in Indonesian, "<jenis> <warna>": same type, colour and answers.
+
+    Translating the English sample, rather than drawing a separate one, makes the two
+    languages directly comparable, query by query.
+    """
     queries = []
-    for id_type, en_type in INDONESIAN_TYPES.items():
-        for id_colour, en_colour in INDONESIAN_COLOURS.items():
-            if positives(catalogue, en_type, en_colour) >= min_positives:
-                queries.append(Query(f"{id_type} {id_colour}", en_type, en_colour, (id_type, id_colour)))
+    for q in english:
+        id_type, id_colour = INDONESIAN_TYPE_WORDS[q.type_word], INDONESIAN_COLOUR_WORDS[q.colour_word]
+        queries.append(Query(f"{id_type} {id_colour}", q.type_word, q.colour_word, (id_type, id_colour)))
     return queries

@@ -16,6 +16,10 @@ _PHOTO_LABELS = {
 }
 
 
+def _p(p: float) -> str:
+    return "p < 0.001" if p < 0.001 else f"p = {p:.3f}"
+
+
 def _ci(est: dict, n: bool = True) -> str:
     count = f", n = {est['n']}" if n else ""
     return f"{_pct(est['mean'])} (95% CI {_pct(est['low'])} to {_pct(est['high'])}{count})"
@@ -24,18 +28,27 @@ def _ci(est: dict, n: bool = True) -> str:
 def render(results: dict) -> str:
     """Markdown summary of whatever suites ran."""
     lines = [f"# Vale Mart evaluation, {results['date']}", "", f"Setup: {results['setup']}", ""]
-    if text := results.get("text"):
-        p = text["p_value"]
-        lines += [
-            "## Search with words (top 10 with the requested type and colour)",
-            f"- English without the reranker: {_ci(text['without_reranker'])}",
-            f"- English with the reranker: {_ci(text['with_reranker'])}",
-            f"- Reranker gain: {text['gain_points']:+.1f} points (paired permutation p {'< 0.001' if p < 0.001 else f'= {p:.3f}'})",
-        ]
-    if ind := results.get("indonesian"):
-        lines += [f"- Bahasa Indonesia with the reranker: {_ci(ind['with_reranker'])}", "",
-                  "### Bahasa Indonesia, word by word", "", "| Type word | Share | Colour word | Share |", "|---|---|---|---|"]
-        types, colours = list(ind["type_words"].items()), list(ind["colour_words"].items())
+    words = [(name, results[key]) for key, name in (("text", "English"), ("indonesian", "Bahasa Indonesia"))
+             if isinstance(results.get(key), dict) and "without_reranker" in results[key]]
+    if words:
+        lines += ["## Search with words (top 10 with the requested type and colour)", "",
+                  "The Indonesian queries are the English ones translated, pair by pair.", "",
+                  "| Language | Without the reranker | With the reranker | Reranker gain |", "|---|---|---|---|"]
+        for name, r in words:
+            lines.append(f"| {name} | {_ci(r['without_reranker'])} | {_ci(r['with_reranker'])} | "
+                         f"{r['gain_points']:+.1f} points, {_p(r['p_value'])} |")
+    if gap := results.get("language_gap"):
+        lines += ["", "Indonesian minus English, same queries (paired):"]
+        for key, label in (("without_reranker", "without the reranker"), ("with_reranker", "with the reranker")):
+            g = gap[key]
+            lines.append(f"- {label}: {g['mean'] * 100:+.1f} points (95% CI {g['low'] * 100:+.1f} to "
+                         f"{g['high'] * 100:+.1f}), {_p(g['p_value'])}")
+    for name, r in words:
+        if "type_words" not in r:
+            continue
+        lines += ["", f"### {name}, word by word (with the reranker)", "",
+                  "| Type word | Share with the type | Colour word | Share with the colour |", "|---|---|---|---|"]
+        types, colours = list(r["type_words"].items()), list(r["colour_words"].items())
         for i in range(max(len(types), len(colours))):
             t = types[i] if i < len(types) else ("", None)
             c = colours[i] if i < len(colours) else ("", None)

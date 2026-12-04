@@ -17,7 +17,7 @@ from devtools.hm.dataset import ARTICLES_CSV
 from eval import report
 from eval.catalogue import load_catalogue
 from eval.queries import english_queries, indonesian_queries
-from eval.suites import indonesian, latency, photo, profile, recommendations, text
+from eval.suites import latency, photo, profile, recommendations, text
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +36,19 @@ def _setup(tools) -> str:
         f"{platform.processor() or platform.machine()}{gpu}; models on {device}; "
         f"reranker {tools.reranker.model}; indexes in Pinecone's cloud"
     )
+
+
+def _add_language_gap(results: dict) -> None:
+    """Indonesian minus English, paired, when both ran on the same (translated) queries."""
+    en, idn = results.get("text"), results.get("indonesian")
+    same = (
+        en and idn and isinstance(idn.get("queries", [None])[0], dict)
+        and len(en["queries"]) == len(idn["queries"])
+    )
+    if same:
+        results["language_gap"] = text.language_gap(en, idn)
+    else:
+        results.pop("language_gap", None)
 
 
 def run(only: tuple[str, ...], limit: int | None, seed: int, out_dir: Path) -> dict:
@@ -60,8 +73,9 @@ def run(only: tuple[str, ...], limit: int | None, seed: int, out_dir: Path) -> d
     jobs = {
         "photo": lambda: photo.run(container.search, tools.image_store, sample(size("photo"), "photo"), seed),
         "recommendations": lambda: recommendations.run(container.recommendations, sample(size("recommendations"), "recs")),
-        "text": lambda: text.run(container.search, queries),
-        "indonesian": lambda: indonesian.run(container.search, indonesian_queries(catalogue)[: limit or None]),
+        "text": lambda: text.run(container.search, queries, "english"),
+        # The same queries translated, so the two languages are compared query by query.
+        "indonesian": lambda: text.run(container.search, indonesian_queries(queries), "indonesian"),
         "latency": lambda: latency.run(
             container.search,
             queries[: size("latency")],
@@ -81,6 +95,8 @@ def run(only: tuple[str, ...], limit: int | None, seed: int, out_dir: Path) -> d
         for name in (s for s in SUITES if s in only):
             logger.info("Suite %s ...", name)
             results[name] = jobs[name]()
+            if name in ("text", "indonesian"):
+                _add_language_gap(results)
             (out_dir / f"{date}.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
             (out_dir / f"{date}.md").write_text(report.render(results), encoding="utf-8")
     finally:

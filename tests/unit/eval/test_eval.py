@@ -33,8 +33,28 @@ def test_queries_need_enough_matching_products_and_are_reproducible():
     queries = english_queries(catalogue(), n=10, seed=1)
     assert sorted(q.text for q in queries) == ["grey sweater", "white hoodie"]
     assert english_queries(catalogue(), n=10, seed=1) == queries
-    assert [q.text for q in indonesian_queries(catalogue())] == ["sweter abu-abu", "hoodie putih"]
-    assert indonesian_queries(catalogue())[1].words == ("hoodie", "putih")
+    indonesian = indonesian_queries(queries)
+    assert [(q.type_word, q.colour_word) for q in indonesian] == [(q.type_word, q.colour_word) for q in queries]
+    assert {q.text for q in indonesian} == {"sweter abu-abu", "hoodie putih"}
+    assert next(q for q in indonesian if q.text == "hoodie putih").words == ("hoodie", "putih")
+
+
+def test_every_english_word_has_an_indonesian_translation():
+    from eval.vocab import COLOUR_WORDS, INDONESIAN_COLOUR_WORDS, INDONESIAN_TYPE_WORDS, TYPE_WORDS
+
+    assert set(INDONESIAN_TYPE_WORDS) == set(TYPE_WORDS)
+    assert set(INDONESIAN_COLOUR_WORDS) == set(COLOUR_WORDS)
+    # The portfolio's chart words are kept.
+    assert INDONESIAN_TYPE_WORDS["beanie"] == "kupluk" and INDONESIAN_COLOUR_WORDS["pink"] == "merah muda"
+
+
+def test_language_gap_is_paired_on_the_same_queries():
+    from eval.suites.text import language_gap
+
+    en = {"queries": [{"with_reranker": 1.0, "without_reranker": 0.5}] * 4}
+    idn = {"queries": [{"with_reranker": 0.5, "without_reranker": 0.5}] * 4}
+    gap = language_gap(en, idn)
+    assert gap["with_reranker"]["mean"] == -0.5 and gap["without_reranker"]["mean"] == 0.0
 
 
 def test_load_catalogue_keeps_products_with_a_photo(tmp_path):
@@ -77,13 +97,19 @@ def test_report_renders_the_figure_sections():
     est = {"mean": 0.845, "low": 0.82, "high": 0.87, "n": 200}
     results = {
         "date": "2026-12-04", "setup": "test",
-        "text": {"with_reranker": est, "without_reranker": est, "gain_points": 10.9, "p_value": 0.0001},
+        "text": {"with_reranker": est, "without_reranker": est, "gain_points": 10.9, "p_value": 0.0001,
+                 "type_words": {"hoodie (hoodie)": 0.9}, "colour_words": {"white (white)": 0.8}},
+        "indonesian": {"with_reranker": est, "without_reranker": est, "gain_points": 1.0, "p_value": 0.2},
+        "language_gap": {k: {"mean": -0.1, "low": -0.2, "high": 0.0, "n": 200, "p_value": 0.01}
+                         for k in ("with_reranker", "without_reranker")},
         "photo": {"none": {"first_result": est, "in_top_10": est}, "all": {"first_result": est, "in_top_10": est}},
         "latency": {"photo_s": 0.38, "words_s": 0.92, "photo_and_words_s": 0.95, "runs_each": 30},
     }
     text = render(results)
     assert "84.5% (95% CI 82.0% to 87.0%, n = 200)" in text
     assert "p < 0.001" in text and "Words: 0.92 s" in text
+    assert "| Bahasa Indonesia | 84.5%" in text and "- with the reranker: -10.0 points" in text
+    assert "### English, word by word" in text and "| hoodie (hoodie) | 90.0%" in text
     assert "| As in the catalogue (no distortion) | 84.5%" in text and "| Cropped + rotated + blurred |" in text
 
 

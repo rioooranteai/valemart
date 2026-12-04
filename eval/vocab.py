@@ -29,17 +29,26 @@ COLOUR_WORDS: tuple[str, ...] = (
     "brown", "purple", "turquoise",
 )
 
-# Indonesian -> English, as listed in the portfolio's word-by-word chart.
-INDONESIAN_TYPES: dict[str, str] = {
-    "sweter": "sweater", "blazer": "blazer", "hoodie": "hoodie", "jaket": "jacket",
-    "gaun": "dress", "rok": "skirt", "kaos": "t-shirt", "kemeja": "shirt",
-    "kupluk": "beanie", "topi": "cap",
+# English -> Indonesian, for every English word above, so both languages search the same
+# queries. The word a shopper in Indonesia would type; the ten type and ten colour words of
+# the portfolio's chart are kept as they were. Some are the English word itself because
+# Indonesian uses the loanword (hoodie, blazer, jumpsuit); that is the language, not a bias.
+INDONESIAN_TYPE_WORDS: dict[str, str] = {
+    "trousers": "celana panjang", "sweater": "sweter", "dress": "gaun", "t-shirt": "kaos",
+    "blouse": "blus", "top": "atasan", "jacket": "jaket", "shorts": "celana pendek",
+    "shirt": "kemeja", "skirt": "rok", "vest top": "singlet", "hoodie": "hoodie",
+    "boots": "sepatu bot", "sneakers": "sepatu kets", "blazer": "blazer",
+    "cardigan": "kardigan", "leggings": "legging", "bag": "tas", "bikini top": "atasan bikini",
+    "sandals": "sandal", "beanie": "kupluk", "scarf": "syal", "coat": "mantel",
+    "jumpsuit": "jumpsuit", "swimsuit": "baju renang", "polo shirt": "kaos polo", "cap": "topi",
 }
-INDONESIAN_COLOURS: dict[str, str] = {
-    "putih": "white", "hitam": "black", "merah": "red", "biru": "blue", "hijau": "green",
-    "krem": "beige", "abu-abu": "grey", "merah muda": "pink", "kuning": "yellow",
-    "cokelat": "brown",
+INDONESIAN_COLOUR_WORDS: dict[str, str] = {
+    "black": "hitam", "white": "putih", "grey": "abu-abu", "beige": "krem", "blue": "biru",
+    "red": "merah", "pink": "merah muda", "green": "hijau", "yellow": "kuning",
+    "orange": "oranye", "brown": "cokelat", "purple": "ungu", "turquoise": "toska",
 }
+assert set(INDONESIAN_TYPE_WORDS) == set(TYPE_WORDS)
+assert set(INDONESIAN_COLOUR_WORDS) == set(COLOUR_WORDS)
 
 
 def type_matches(type_word: str, category: str) -> bool:

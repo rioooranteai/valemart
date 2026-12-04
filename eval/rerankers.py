@@ -74,10 +74,9 @@ def _queries() -> dict[str, list[Query]]:
 
     store = build_image_store(app_config, infra.image_dir)  # same catalogue as eval.runner
     catalogue = load_catalogue(ARTICLES_CSV, lambda p: store.find(p) is not None)
-    return {
-        "english": english_queries(catalogue, SIZES["text"], SEED),
-        "indonesian": indonesian_queries(catalogue),
-    }
+    english = english_queries(catalogue, SIZES["text"], SEED)
+    # The same queries translated pair by pair, so both languages are compared query by query.
+    return {"english": english, "indonesian": indonesian_queries(english)}
 
 
 # ── step 1: candidates ────────────────────────────────────────────────────────
@@ -208,7 +207,9 @@ def run_model(model_name: str, fp32: bool) -> None:
     with ThreadPoolExecutor(1) as executor:
         service = _service(cached, reranker, executor)
         for suite, items in data.items():
+            start = len(reranker.ms)
             result[suite] = _score(service, items, rerank=True)
+            result[f"rerank_ms_{suite}"] = describe_ms(reranker.ms[start:])
     result["rerank_ms"] = describe_ms(reranker.ms)
     if device == "cuda":
         result["gpu_peak_gb"] = round(torch.cuda.max_memory_allocated() / 2**30, 2)
@@ -244,8 +245,6 @@ def _pinecone_hosted() -> dict | None:
         "model": "bge-reranker-v2-m3 (Pinecone-hosted)",
         "precision": "hosted",
         "english_by_query": {r["query"]: r["with_reranker"] for r in raw["text"]["queries"]},
-        # The Indonesian suite saved no per-query scores, so it cannot be paired.
-        "indonesian_mean": raw["indonesian"]["with_reranker"]["mean"],
     }
 
 
@@ -271,7 +270,8 @@ def report() -> Path:
     lines = [
         "# Reranker comparison",
         "",
-        f"Same {len(order['english'])} English and {len(order['indonesian'])} Indonesian queries, the same 50 "
+        f"Same {len(order['english'])} English queries and the same queries translated into Indonesian, the "
+        "same 50 "
         "candidates per query (BGE-M3 + Pinecone, retrieved once), the application's own colourway cap and "
         "top 10. Metric: share of the top 10 with the requested type and colour. Every model that was run is "
         "listed, in a fixed order decided before the run.",
@@ -282,8 +282,8 @@ def report() -> Path:
         "## Quality",
         "",
         "| Reranker | Size | Languages | Precision | English (95% CI) | vs bge-reranker-v2-m3 fp16 | "
-        "Bahasa Indonesia (95% CI) | vs bge-reranker-v2-m3 fp16 |",
-        "|---|---|---|---|---|---|---|---|",
+        "Bahasa Indonesia (95% CI) | vs bge-reranker-v2-m3 fp16 | Indonesian minus English |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
 
     def diff(values: Sequence[float], ref: Sequence[float] | None, seed: int) -> str:
@@ -305,7 +305,8 @@ def report() -> Path:
             f"{_pct(e_en.mean)} ({_pct(e_en.low)} to {_pct(e_en.high)}) | "
             f"{diff(en, ref_en, 21) if row is not reference else 'reference'} | "
             f"{_pct(e_id.mean)} ({_pct(e_id.low)} to {_pct(e_id.high)}) | "
-            f"{diff(idn, ref_id, 31) if row is not reference else 'reference'} |"
+            f"{diff(idn, ref_id, 31) if row is not reference else 'reference'} | "
+            f"{diff(idn, en, 61)} |"
         )
     if hosted:
         en = [hosted["english_by_query"][q] for q in order["english"]]
@@ -314,9 +315,12 @@ def report() -> Path:
             f"| {hosted['model']} | 568M | multilingual | hosted | "
             f"{_pct(e_en.mean)} ({_pct(e_en.low)} to {_pct(e_en.high)}) | "
             f"{diff(en, reference['english'] if reference else None, 41)} | "
-            f"{_pct(hosted['indonesian_mean'])} (not stored per query) | |"
+            "not measured on these queries¹ | |"
         )
     lines += [
+        "",
+        "¹ The hosted reranker's monthly quota was used up; its Indonesian figure (27.5%) came from the "
+        "earlier 85-query set and is not comparable.",
         "",
         "Differences are in points, paired over the same queries, with a 95% bootstrap interval and a "
         "sign-flip permutation p-value. The no-reranker row equals the main eval's 76.85% query for query "
@@ -325,20 +329,23 @@ def report() -> Path:
         "",
         "## Speed and memory (RTX 3050 Laptop, 4 GB)",
         "",
-        "| Reranker | Precision | Load (s)¹ | Rerank 50 texts, ms: min | mean | median | p90 | p95 | max | GPU peak (GB) |",
-        "|---|---|---|---|---|---|---|---|---|---|",
+        "| Reranker | Precision | Queries | Load (s)² | Rerank 50 texts, ms: min | mean | median | p90 | p95 | max "
+        "| GPU peak (GB) |",
+        "|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for row in rows:
-        if "rerank_ms" not in row:
-            continue
-        s = row["rerank_ms"]
-        lines.append(
-            f"| {row['model']} | {row['precision']} | {row['load_s']} | {s['min']:.0f} | {s['mean']:.0f} | "
-            f"{s['median']:.0f} | {s['p90']:.0f} | {s['p95']:.0f} | {s['max']:.0f} | {row.get('gpu_peak_gb', '')} |"
-        )
+        for key, label in (("rerank_ms_english", "English"), ("rerank_ms_indonesian", "Indonesian")):
+            if key not in row:
+                continue
+            s = row[key]
+            lines.append(
+                f"| {row['model']} | {row['precision']} | {label} | {row['load_s']} | {s['min']:.0f} | "
+                f"{s['mean']:.0f} | {s['median']:.0f} | {s['p90']:.0f} | {s['p95']:.0f} | {s['max']:.0f} | "
+                f"{row.get('gpu_peak_gb', '')} |"
+            )
     lines += [
         "",
-        "¹ Load time includes the download on a first run.",
+        "² Load time includes the download on a first run.",
         "",
         "## Selected but not run yet",
         "",

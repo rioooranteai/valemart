@@ -1,0 +1,10 @@
+# Build context = only what the image needs (Dockerfile copies pyproject.toml, uv.lock,
+# app/ and web-app/). Everything else stays out, secrets and data above all.
+*
+!pyproject.toml
+!uv.lock
+!app/
+!web-app/
+**/__pycache__
+**/*.py[cod]
+web-app/package.json

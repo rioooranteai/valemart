@@ -56,8 +56,10 @@ USER valemart
 EXPOSE 8000
 
 # Liveness only: readiness (/health/ready) depends on Pinecone and is for load balancers.
-# start-period covers the first model download and load.
-HEALTHCHECK --interval=30s --timeout=5s --start-period=300s --retries=3 \
+# The server listens only after the models are loaded. start-period covers the first
+# start, which also downloads them (~3 GB; measured: SigLIP 2 alone took 9 min on a home
+# connection); later starts load from the `models` volume in under a minute on GPU.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=1200s --retries=3 \
     CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/live', timeout=4)"]
 
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]

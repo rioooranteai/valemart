@@ -1,14 +1,14 @@
 """BGE-M3 text encoder (``BaseTextEncoder`` implementation).
 
 Produces the 1024-dim text vectors stored in the ``fashion-text-1024`` index and the query
-vectors searched against it. The computation is identical to the March 2026 code
-(``embedding/bge_m3_pytorch.py``): tokenise with padding and truncation, mean of the last
-hidden state over every position, L2-normalised in the model's dtype (fp16 on GPU).
+vectors searched against it: tokenise with padding and truncation, take the hidden state
+of the first token ([CLS]), L2-normalise in the model's dtype (fp16 on GPU).
 
-Note on pooling: the official BGE-M3 dense embedding is the [CLS] token, not the mean.
-The mean is kept because the vectors already in Pinecone must be matched; whether they
-were built with the same pooling is checked by the parity test
-(``tests/integration/test_parity.py``) before anything is changed here.
+Pooling: [CLS] is the official BGE-M3 dense embedding, and it is how the vectors already in
+Pinecone were built. Re-encoding the stored ``metadata.text`` of indexed products gives a
+cosine similarity of 1.0000 with [CLS] and only 0.75 with mean pooling, which the March
+2026 code used for queries (``tests/integration/test_parity.py`` keeps checking this).
+CLS also ignores padding, so a text gets the same vector alone or in a batch.
 """
 
 from __future__ import annotations
@@ -142,7 +142,6 @@ class BGEM3TextEncoder(BaseTextEncoder):
         )
         inputs = {name: tensor.to(self._info.device) for name, tensor in inputs.items()}
         outputs = self._model(**inputs)
-        # Mean over every position, padding included: matches the March 2026 code (see the
-        # module docstring). For a single query there is no padding.
-        embeddings = outputs.last_hidden_state.mean(dim=1)
+        # [CLS] pooling: the first token's hidden state (see the module docstring).
+        embeddings = outputs.last_hidden_state[:, 0]
         return to_vectors(l2_normalize(embeddings))

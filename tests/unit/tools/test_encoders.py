@@ -85,16 +85,28 @@ class _FakeTextModel:
         return SimpleNamespace(last_hidden_state=self.hidden.repeat(input_ids.shape[0], 1, 1))
 
 
-def test_bge_m3_mean_pools_every_position_then_normalises():
-    # Two token positions: [1, 0] and [3, 0] → mean [2, 0] → normalised [1, 0].
-    hidden = torch.tensor([[[1.0, 0.0], [3.0, 0.0]]], dtype=torch.float16)
+def test_bge_m3_uses_the_cls_token_then_normalises():
+    # Token 0 ([CLS]) is [3, 4] → normalised [0.6, 0.8]; the other tokens are ignored.
+    # (Mean pooling would give [2, 2] → [0.707, 0.707].)
+    hidden = torch.tensor([[[3.0, 4.0], [1.0, 0.0]]])
     tokenizer = _FakeTokenizer()
     encoder = BGEM3TextEncoder(
         _FakeTextModel(hidden), tokenizer, model_name="fake", device="cpu", dim=2, max_tokens=16
     )
-    assert encoder.encode(["black ribbed beanie", "hoodie"]) == [[1.0, 0.0], [1.0, 0.0]]
+    vectors = encoder.encode(["black ribbed beanie", "hoodie"])
+    assert vectors == [[pytest.approx(0.6), pytest.approx(0.8)]] * 2
     assert tokenizer.kwargs["max_length"] == 16
     assert tokenizer.kwargs["truncation"] is True
+
+
+def test_bge_m3_vector_does_not_depend_on_padding():
+    # Same [CLS] state, different padding positions after it → same vector.
+    short = torch.tensor([[[0.0, 2.0], [0.0, 0.0]]])
+    padded = torch.tensor([[[0.0, 2.0], [9.0, 9.0]]])
+    make = lambda hidden: BGEM3TextEncoder(  # noqa: E731
+        _FakeTextModel(hidden), _FakeTokenizer(), model_name="fake", device="cpu", dim=2, max_tokens=8
+    )
+    assert make(short).encode_one("beanie") == make(padded).encode_one("beanie")
 
 
 def test_bge_m3_encode_one_returns_a_single_vector():

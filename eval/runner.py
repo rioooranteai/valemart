@@ -72,6 +72,8 @@ def run(only: tuple[str, ...], limit: int | None, seed: int, out_dir: Path) -> d
             [tools.image_store.find(i.product_id).path.read_bytes() for i in sample(size("profile"), "profile")],
             queries[: size("profile")],
             http_runs=size("profile_http"),
+            # Pinecone's reranker is rate limited; a local one is not.
+            rerank_pacing_s=profile.RERANK_PACING_S if infra.RERANKER_PROVIDER == "pinecone" else 0.0,
         ),
     }
     out_dir.mkdir(parents=True, exist_ok=True)

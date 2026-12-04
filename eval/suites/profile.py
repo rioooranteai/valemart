@@ -13,7 +13,8 @@ JSON. The modes run interleaved, in a rotating order.
 Pinecone's hosted reranker answers 429 (rate limit) when called about once a second or
 faster. A search it did not rerank finishes early and would make the words timings look
 better than they are, so such searches are left out of the statistics and counted, and
-reranked searches are paced ``RERANK_PACING_S`` apart (the pause is not measured).
+reranked searches are paced ``rerank_pacing_s`` apart (the pause is not measured; 0 for a
+local reranker, which has no rate limit).
 """
 
 from __future__ import annotations
@@ -57,12 +58,14 @@ def _ms(started: float) -> float:
     return (time.perf_counter() - started) * 1000
 
 
-def _in_process(container: Container, photos: Sequence[bytes], queries: Sequence[Query]) -> tuple[dict, dict, int]:
+def _in_process(
+    container: Container, photos: Sequence[bytes], queries: Sequence[Query], pacing: float
+) -> tuple[dict, dict, int]:
     search = container.search
     samples: dict[str, dict[str, list[float]]] = {m: {} for m in MODES}
     decode: list[float] = []
     not_reranked = 0
-    pacer = _Pacer(RERANK_PACING_S)
+    pacer = _Pacer(pacing)
 
     def add(mode: str, stage: str, value: float) -> None:
         samples[mode].setdefault(stage, []).append(value)
@@ -104,14 +107,16 @@ def _in_process(container: Container, photos: Sequence[bytes], queries: Sequence
     return {m: {s: describe_ms(v) for s, v in st.items()} for m, st in samples.items()}, describe_ms(decode), not_reranked
 
 
-def _over_http(container: Container, photos: Sequence[bytes], queries: Sequence[Query]) -> tuple[dict, int]:
+def _over_http(
+    container: Container, photos: Sequence[bytes], queries: Sequence[Query], pacing: float
+) -> tuple[dict, int]:
     app = create_app(container, web_app_dir=None)
     app.state.container = container  # no lifespan: the container stays open for the caller
     client = TestClient(app)
     prefix = app_config.API_PREFIX
     samples: dict[str, dict[str, list[float]]] = {m: {"request": [], "api overhead": []} for m in MODES}
     not_reranked = 0
-    pacer = _Pacer(RERANK_PACING_S)
+    pacer = _Pacer(pacing)
     for i, (data, query) in enumerate(zip(photos, queries, strict=False)):
         for mode in MODES[i % 3 :] + MODES[: i % 3]:
             if mode != "photo":
@@ -135,15 +140,23 @@ def _over_http(container: Container, photos: Sequence[bytes], queries: Sequence[
     return {m: {s: describe_ms(v) for s, v in st.items()} for m, st in samples.items()}, not_reranked
 
 
-def run(container: Container, photo_files: Sequence[bytes], queries: Sequence[Query], http_runs: int) -> dict:
+def run(
+    container: Container,
+    photo_files: Sequence[bytes],
+    queries: Sequence[Query],
+    http_runs: int,
+    rerank_pacing_s: float = RERANK_PACING_S,
+) -> dict:
     """Profile ``len(photo_files)`` searches per mode in process, then ``http_runs`` over HTTP."""
-    in_process, decode, not_reranked = _in_process(container, photo_files, queries)
-    http, http_not_reranked = _over_http(container, photo_files[:http_runs], queries[:http_runs])
+    in_process, decode, not_reranked = _in_process(container, photo_files, queries, rerank_pacing_s)
+    http, http_not_reranked = _over_http(
+        container, photo_files[:http_runs], queries[:http_runs], rerank_pacing_s
+    )
     return {
         "in_process": in_process,
         "photo_decode": decode,
         "http": http,
         "not_reranked": not_reranked + http_not_reranked,
-        "rerank_pacing_s": RERANK_PACING_S,
+        "rerank_pacing_s": rerank_pacing_s,
         "photo_bytes_median_kb": round(sorted(len(b) for b in photo_files)[len(photo_files) // 2] / 1024),
     }

@@ -135,3 +135,15 @@ def test_resolve_device(monkeypatch, preference, cuda, expected):
 def test_resolve_device_rejects_unknown_values():
     with pytest.raises(ValueError):
         torch_utils.resolve_device("tpu")
+
+
+def test_siglip_text_tower_is_dropped_and_vision_kept():
+    from app.tools.encoders.siglip2 import drop_text_tower
+
+    model = torch.nn.Module()
+    model.vision_model = torch.nn.Linear(2, 2)
+    model.text_model = torch.nn.Linear(2, 2)
+    out = drop_text_tower(model)
+    assert out is model and model.text_model is None and model.vision_model is not None
+    assert sum(p.numel() for p in model.parameters()) == 6  # vision weights only
+    assert drop_text_tower(model) is model  # idempotent

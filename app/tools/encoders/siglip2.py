@@ -28,6 +28,24 @@ from app.tools.encoders.torch_utils import l2_normalize, release_cuda_cache, to_
 logger = logging.getLogger(__name__)
 
 
+
+def drop_text_tower(model: Any) -> Any:
+    """Remove SigLIP's text tower, which photo encoding never runs.
+
+    ``get_image_features`` calls only ``vision_model``, so the image vectors are unchanged.
+    The text tower holds the 256k-token vocabulary: about 1 GB of fp32 weights that would
+    otherwise sit on a 4 GB laptop GPU next to BGE-M3 and a local reranker.
+
+    Args:
+        model: A loaded SigLIP 2 model (``vision_model`` and ``text_model``).
+
+    Returns:
+        The same model, without ``text_model``.
+    """
+    if getattr(model, "text_model", None) is not None:
+        model.text_model = None
+    return model
+
 class SigLIP2ImageEncoder(BaseImageEncoder):
     """SigLIP 2 vision tower wrapped as an image encoder.
 
@@ -84,7 +102,7 @@ class SigLIP2ImageEncoder(BaseImageEncoder):
 
         logger.info("Loading %s on %s...", model_name, device)
         try:
-            model = AutoModel.from_pretrained(model_name).to(device).eval()
+            model = drop_text_tower(AutoModel.from_pretrained(model_name)).to(device).eval()
             processor = AutoProcessor.from_pretrained(model_name)
         except Exception as exc:
             raise EncoderError(f"Could not load {model_name}: {exc}") from exc

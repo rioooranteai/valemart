@@ -11,7 +11,7 @@ from app.tools.vector_index.base import (
     VectorIndexTimeout,
     VectorIndexUnavailable,
 )
-from tests.unit.services.conftest import photo
+from tests.unit.conftest import photo
 
 
 @pytest.fixture

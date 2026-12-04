@@ -9,7 +9,7 @@ technical message of the original error is logged here, with the request ID.
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 
 from app.core.errors import InternalError, UpstreamError, UpstreamTimeout
@@ -26,7 +26,7 @@ logger = logging.getLogger(__name__)
 
 
 @contextmanager
-def upstream_errors(action: str) -> Iterator[None]:
+def upstream_errors(action: str) -> Generator[None]:
     """Run a block of tool calls and translate tool errors into domain errors.
 
     Mapping:

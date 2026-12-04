@@ -1230,8 +1230,8 @@
   },
   "latency": {
     "photo_s": 0.37,
-    "words_s": 0.97,
-    "photo_and_words_s": 0.78,
+    "words_s": 0.77,
+    "photo_and_words_s": 0.79,
     "runs_each": 30
   }
 }

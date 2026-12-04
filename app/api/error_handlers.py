@@ -63,7 +63,11 @@ def _response(request: Request, status: int, body: dict[str, Any]) -> JSONRespon
 
 async def _valemart_error(request: Request, exc: ValemartError) -> JSONResponse:
     rid = request_id_from(request)
-    if exc.http_status >= 500:
+    if exc.retryable:
+        # Expected outages (upstream down or slow): the cause was logged where it
+        # happened (services/upstream.py); a traceback here would only repeat it.
+        logger.warning("%s (%s): %s", exc.code, rid, exc.message)
+    elif exc.http_status >= 500:
         logger.error("%s (%s): %s", exc.code, rid, exc.message, exc_info=exc)
     else:
         logger.info("%s (%s): %s", exc.code, rid, exc.message)

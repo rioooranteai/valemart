@@ -32,7 +32,7 @@ made with them; section 14 repeats every test on the frozen dataset v2.
 11. [Incidents and corrections](#11-incidents-and-corrections)
 12. [Not tested yet](#12-not-tested-yet)
 13. [How to reproduce](#13-how-to-reproduce)
-14. [Test plan v2: standard dataset v2](#14-test-plan-v2-standard-dataset-v2)
+14. [Standard dataset v2](#14-standard-dataset-v2)
 
 ---
 
@@ -613,16 +613,50 @@ comparison); dataset v2: `7af1ae0` (multilingual study), `2ed6c52` and `40b3372`
 
 ---
 
-## 14. Test plan v2: standard dataset v2
+## 14. Standard dataset v2
 
-Plan: `eval/TEST_PLAN.md`. Dataset: `eval/dataset/v2.json` (seed 2026, content
-`4a30b4c4cc0b`), frozen before any run and read by every v2 test. The one change since:
-the timing set was cut from 1,000 to the 450 items measured (section 14.6); queries,
-photos and recommendations are unchanged (the earlier content hash was `2558ba581e5d`). Raw results and full
-reports: `eval/results/v2/language/REPORT.md` (sections 14.1 to 14.3) and
+Dataset: `eval/dataset/v2.json` (seed 2026, content `4a30b4c4cc0b`), built by
+`eval/dataset/build.py` from the vocabulary in `eval/dataset/taxonomy.py`, frozen before
+any run and read by every v2 test. The one change since: the timing set was cut from
+1,000 to the 450 items measured (section 14.6); queries, photos and recommendations are
+unchanged (the earlier content hash was `2558ba581e5d`). Raw results and full reports:
+`eval/results/v2/language/REPORT.md` (sections 14.1 to 14.3) and
 `eval/results/v2/REPORT.md` (sections 14.4 to 14.6). Measured 2026-12-04 and 2026-12-05.
 The figures here replace the earlier samples where they differ: same app, larger and
 fixed test sets, the same queries in English and Indonesian.
+
+| Part | Size | Notes |
+|---|---|---|
+| Word queries, part A: type + colour | 367 | every pair with at least 10 exactly matching products (a census, no sampling error) |
+| Word queries, part B: type + colour + department | 595 | Women 232, Teens 128, Men 125, Kids 61, Sport 49 |
+| Language variants | EN and ID for all; 5 for part A | see E3 below |
+| Photos | 1,300 | crop, rotation and blur settings stored per photo |
+| Recommendations | 1,000 products | |
+| Timing items | 450 | one query and one photo each, all distinct |
+
+Scoring, always both, from the same search: **strict** (exact product type and colour,
+and department in part B) and **category** (one of 31 categories, as a shopper would
+accept it).
+
+The multilingual study asks where Indonesian loses against English, in six experiments:
+
+- **E1. Candidates:** are the right products among the 50 vector-search candidates at
+  all? This is the ceiling any reranker can reach.
+- **E2. Swap:** rerank the Indonesian candidates with the English query and the other way
+  round, to separate the loss of the vector search from the loss of the reranker.
+- **E3. Word ablation (part A):** EN "black sandals", ID "sandal hitam", ID type + EN colour,
+  EN type + ID colour, EN words in Indonesian order; shows whether the type or the colour
+  word costs more, and whether order matters.
+- **E4. Per word:** score per type and colour word, with labels fixed before the run in
+  `taxonomy.py` (similar to English, compound, ambiguous).
+- **E5. Tokens:** how each reranker's tokenizer splits the Indonesian words.
+- **E6. Translate first:** the Indonesian query translated word by word with the
+  taxonomy's dictionary, then searched in English (an upper bound for that fix).
+
+Rerankers, all on the same candidates, plain `transformers` without
+`trust_remote_code`: none (vector order), ms-marco-MiniLM-L-6-v2 and -L-12-v2 (English),
+mmarco-mMiniLMv2-L12-H384-v1 and mMiniLM-L6-v2-mmarco-v2 (multilingual), and the app's
+bge-reranker-v2-m3 (fp16) as the reference.
 
 ### 14.1 Words in English and Indonesian, six rerankers (962 queries)
 

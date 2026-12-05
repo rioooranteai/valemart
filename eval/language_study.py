@@ -1,4 +1,4 @@
-"""Test plan v2, the multilingual study (E1 to E6) on dataset v2.
+"""The multilingual study (E1 to E6) on dataset v2; see eval/EVALUATION.md, section 14.
 
 Why do Indonesian word searches score so much lower than English ones, and which small
 reranker holds up? Every reranker reorders the same cached candidates and the result goes
@@ -288,7 +288,7 @@ def report() -> Path:  # noqa: C901, PLR0912, PLR0915 - one linear report
         expected = sum(len(_slots(q)) + (len(SWAPS) if m != "none" else 0) for q in queries)
         complete[m] = res if len(res) == expected else None
     L = [
-        "# Multilingual study (test plan v2, dataset v2)",
+        "# Multilingual study (dataset v2)",
         "",
         f"Dataset {data['version']}, content `{data['content_sha256'][:12]}`; {len(queries)} queries "
         f"(A {len(by_part['A'])} type+colour, B {len(by_part['B'])} with department), each in English and "

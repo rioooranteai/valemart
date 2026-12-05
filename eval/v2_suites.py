@@ -1,4 +1,4 @@
-"""Test plan v2, section 6: photo search, recommendations and timing on dataset v2.
+"""Photo search, recommendations and timing on dataset v2; see eval/EVALUATION.md, section 14.
 
 The application's own services with the real models and indexes (read only), the reranker
 named by ``RERANKER_PROVIDER``. Resumable: each step works in chunks, saves each chunk,
@@ -207,7 +207,7 @@ def _ci(values: Sequence[float], seed: int) -> str:
 def report() -> Path:  # noqa: C901, PLR0915 - one linear report
     """Write REPORT.md from the finished suites."""
     data = load()
-    L = ["# Test plan v2, section 6: photo, recommendations, timing", "",
+    L = ["# Dataset v2: photo, recommendations, timing", "",
          f"Dataset {data['version']}, content `{data['content_sha256'][:12]}`. Brackets: 95% bootstrap interval.", ""]
 
     res = _results("photo")

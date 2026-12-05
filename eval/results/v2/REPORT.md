@@ -1,4 +1,4 @@
-# Test plan v2, section 6: photo, recommendations, timing
+# Dataset v2: photo, recommendations, timing
 
 Dataset v2, content `4a30b4c4cc0b`. Brackets: 95% bootstrap interval.
 

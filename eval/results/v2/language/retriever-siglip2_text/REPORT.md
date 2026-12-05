@@ -1,4 +1,4 @@
-# Multilingual study (test plan v2, dataset v2)
+# Multilingual study (dataset v2)
 
 Dataset v2, content `4a30b4c4cc0b`; 962 queries (A 367 type+colour, B 595 with department), each in English and Indonesian (the same queries translated). Candidates: SigLIP 2 text tower + local index, 50 per text, retrieved once. Every reranker reorders the same candidates; the application's own colourway cap and top 10 follow.
 

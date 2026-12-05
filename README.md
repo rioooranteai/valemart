@@ -11,10 +11,6 @@
 ![uv](https://img.shields.io/badge/uv-locked-DE5FE9?style=flat)
 ![Docker](https://img.shields.io/badge/Docker-CPU%20%7C%20GPU-2496ED?style=flat&logo=docker&logoColor=white)
 
-[![Vale Mart demo](https://img.youtube.com/vi/8jNpl1vjvUw/maxresdefault.jpg)](https://www.youtube.com/watch?v=8jNpl1vjvUw)
-
-> Click the thumbnail for the demo (photo, words and hybrid search).
-
 ---
 
 ## Contents
@@ -291,24 +287,43 @@ Socks and Tights. Tights with built-in support to lift the bottom. ...
 
 ## Evaluation
 
-`uv run python -m eval` measures the running code on the full catalogue, with automatic
-labels (product type and colour from `articles.csv`) and 95% bootstrap intervals. It reads
-the indexes only. Each run is saved in `eval/results/<date>.md` and `.json`; every evaluation
-so far, with the profiling and its history, is collected in [`eval/EVALUATION.md`](eval/EVALUATION.md).
+Measured on the full catalogue against a frozen test set (dataset v2: 962 word queries in
+English and Indonesian, 1,300 photos, 1,000 products for recommendations, 450 timing
+items), with automatic labels from `articles.csv` and 95% bootstrap intervals. The eval
+only reads the indexes. **Every figure, method, profile and correction is in
+[`eval/EVALUATION.md`](eval/EVALUATION.md)**; the highlights:
 
-| Suite | Test set | Measure |
-|---|---|---|
-| `text` | 200 "<colour> <type>" queries (e.g. "white hoodie") | share of the top 10 with that type and colour, with and without the reranker (paired permutation test) |
-| `indonesian` | every "<jenis> <warna>" pair of the portfolio's word lists (e.g. "hoodie putih") | the same, overall and per word |
-| `photo` | 300 catalogue photos, cropped, rotated and blurred | same product first / in the top 10 |
-| `recommendations` | 200 products, 5 per row | share of the same product type; own colourways shown |
-| `latency` | 30 searches per mode | median seconds, in process, including Pinecone |
+| What | Result |
+|---|---|
+| Words, English (top 10 with the right type and colour) | **87.1%** with the app's reranker; 76.4% from the vector search alone |
+| Words, Indonesian (the same queries, translated) | **30.3%**: the weak spot (see below) |
+| Photo, the same product first / in the top 10 | 99.8% / 100% as in the catalogue; 86.4% / 97.4% cropped + rotated + blurred |
+| Recommendations, same product type | "Looks like this" 75.3%; "You may also like" 87.7% |
+| Speed, median / p90 (local reranker) | words 0.65 / 0.84 s, photo 0.32 / 0.55 s, photo + words 0.67 / 0.84 s |
 
-Queries only use type and colour pairs with at least 10 matching products, so a perfect
-top 10 is always possible. `--only text,photo` runs some suites, `--limit 5` makes a quick
-smoke run. With the Pinecone reranker, each reranked query is one request to its rerank
-API (about 360 per full run), which counts against the plan's quota; with
-`RERANKER_PROVIDER=local` the eval uses no quota.
+What the numbers say:
+
+- **The reranker earns its place in English** (+11 points). A 23M English MiniLM scores
+  as well (89.6%) at a tenth of the time, but it makes Indonesian worse.
+- **Indonesian fails before the reranker.** For 27% of Indonesian queries none of the 50
+  BGE-M3 candidates is right (English: 1%). Words close to English (hoodie, jaket) work;
+  native ones (kaos, rok, kemeja) and many colours (merah muda, ungu, cokelat) collapse.
+  No small multilingual reranker fixes it; translating the query to English first brings
+  it back to about 90% (an upper bound).
+- **Why two embedding models?** SigLIP 2's text tower in place of BGE-M3 is far better in
+  Indonesian (52.0% with the reranker) but worse in English, especially with a department
+  ("for men"): neither is best in both languages.
+- **Time goes to the network and the reranker**: about 275 ms per Pinecone query and
+  about 345 ms per local rerank; the embedding models take 20 to 45 ms.
+
+```bash
+uv run python -m eval                               # first-sample suites (text, photo, ...)
+uv run python -m eval.language_study candidates     # multilingual study on dataset v2: then run, tokens, report
+uv run python -m eval.v2_suites photo | recommendations | timing | report
+```
+
+Each rerank on the Pinecone provider counts against the plan's quota;
+`RERANKER_PROVIDER=local` uses none.
 
 ---
 
@@ -377,6 +392,8 @@ and CORS stays closed by default.
   (a photo still finds its own product first). Text vectors are reproduced exactly.
   Rebuilding the image index with `devtools.build_index --recreate --confirm
   fashion-image-768 --only image` makes it exact.
+- **Indonesian queries.** Only about 30% of Indonesian searches find the right type and
+  colour in the top 10, against 87% in English (see [Evaluation](#evaluation)).
 - **Photo + a colour word.** As stated in the portfolio, RRF pulls in the colour but can
   lose the item type; the planned fix is to let the words reorder the photo's own
   candidates.

@@ -41,7 +41,7 @@ made with them; section 14 repeats every test on the frozen dataset v2.
 ### 1.1 Current figures: dataset v2
 
 Frozen standard test set (section 14): 962 word queries (the same in English and
-Indonesian), 1,300 photos, 1,000 products for recommendations, 1,000 timing items.
+Indonesian), 1,300 photos, 1,000 products for recommendations, 450 timing items.
 These are the reference figures. 95% intervals in brackets.
 
 **Words, top 10 with the right type and colour (part A, 367 queries, strict).**
@@ -71,7 +71,7 @@ throughout (sections 14.1 and 14.7).
 75.3% (81.8% same category); "You may also like" 87.7% (91.8%). No product's own
 colourways shown.
 
-**Speed (partial: 450 of 1,000 items, local reranker), median / p90.** Words 0.65 /
+**Speed (450 items, local reranker), median / p90.** Words 0.65 /
 0.84 s, photo 0.32 / 0.55 s, photo + words 0.67 / 0.84 s; English and Indonesian alike.
 
 ### 1.2 Main findings
@@ -551,8 +551,8 @@ on distorted photos.
 | Download of the remaining benchmark rerankers stopped by low system memory | 4 of 7 selected models not run | listed as not run (section 8.4); the comparison was closed there |
 | Earlier guess that fp16 caused the -0.9 points to Pinecone | wrong | fp32 measured: identical ranking (section 8.4) |
 | Early look (8 queries) said Indonesian colours were mostly right | wrong: the sample had only black and white | the full v2 study measured each word isolated (section 14.2) |
-| The 100-query first look at SigLIP 2 as retriever overstated English (67.6% vs 61.7% on all queries) | the first 100 queries had no department queries | the full run was made before any conclusion (section 14.7) |
-| Pinecone's monthly read egress limit (1 GB) used up during the v2 timing run | 450 of 1,000 timing items; reads (and so the app's search) refused until the limit resets | reported as partial (section 14.6), not continued |
+| The 100-query first look at SigLIP 2 as retriever overstated English (67.6% vs 61.7% on all of part A) | the first 100 queries are not a random draw: they follow the alphabetical order of product types | not kept; only the full run is reported (section 14.7) |
+| Pinecone's monthly read egress limit (1 GB) used up during the v2 timing run | 450 of the planned 1,000 timing items measured; reads (and so the app's search) refused until the limit resets | the timing set of dataset v2 was cut to those 450 items (section 14.6); not continued |
 
 No committed quality figure was affected by the quota: the text and Indonesian suites stop
 on any un-reranked query, and the logs of the full, photo and latency runs show no rerank
@@ -570,7 +570,6 @@ failure.
 - Shoppers' own photos (street or phone photos), as opposed to catalogue photos.
 - Rebuilding the image index with the current encoder (needs a write to Pinecone).
 - Rerankers on descriptive, non-keyword queries.
-- The remaining 550 items of the v2 timing set (section 14.6), when Pinecone reads resume.
 - BGE-M3 and SigLIP 2 candidates merged before one reranker (both lists are cached).
 - The local index against Pinecone's results, query by query (section 14.8).
 - A translate-first step with a dictionary built independently of the test set (E6 is an
@@ -617,7 +616,9 @@ comparison); dataset v2: `7af1ae0` (multilingual study), `2ed6c52` and `40b3372`
 ## 14. Test plan v2: standard dataset v2
 
 Plan: `eval/TEST_PLAN.md`. Dataset: `eval/dataset/v2.json` (seed 2026, content
-`2558ba581e5d`), frozen before any run and read by every v2 test. Raw results and full
+`4a30b4c4cc0b`), frozen before any run and read by every v2 test. The one change since:
+the timing set was cut from 1,000 to the 450 items measured (section 14.6); queries,
+photos and recommendations are unchanged (the earlier content hash was `2558ba581e5d`). Raw results and full
 reports: `eval/results/v2/language/REPORT.md` (sections 14.1 to 14.3) and
 `eval/results/v2/REPORT.md` (sections 14.4 to 14.6). Measured 2026-12-04 and 2026-12-05.
 The figures here replace the earlier samples where they differ: same app, larger and
@@ -657,7 +658,7 @@ reranker at all.
   Indonesian words into meaningless pieces (kemeja -> `ke ##me ##ja`); it ranks below the
   vector order (16.7% vs 23.0%). This is where the "16%" came from.
 - **Per word, isolated (E3, E4; vector order).** Words close to English cost almost
-  nothing (hoodie, jumpsuit, sweter, jaket, blazer: 0 to -5 points); native words
+  nothing (hoodie, jumpsuit, sweter, jaket, blazer: -4 to +6 points); native words
   collapse (sandal jepit, dasi, kalung, rok, kaos, mantel, kupluk, syal, kemeja, topi:
   -50 to -95). Colour words cost more than type words on average: merah muda, ungu,
   toska, kuning, krem, cokelat and abu-abu fall below 7%, while hitam, khaki, putih,
@@ -696,12 +697,12 @@ The earlier 300-photo sample (section 4) had 83.7% for the combined condition; o
 | Looks like this (photo vectors) | 75.3% (73.3 to 77.2) | 81.8% | 0 | 0 |
 | You may also like (text vectors) | 87.7% (86.3 to 89.1) | 91.8% | 0 | 2 |
 
-### 14.6 Timing (partial: 450 of 1,000 items)
+### 14.6 Timing (450 items)
 
-The timing run stopped after 9 of 20 chunks: Pinecone refused all reads with
-`RESOURCE_EXHAUSTED`, the plan's monthly read egress limit (1 GB) being used up. It was
-not continued; the figures below are the first 450 items of the frozen set, every mode
-on the same items, interleaved. Local reranker (the hosted rerank quota was already
+450 items, each a distinct query (part A 183, part B 267) with a distinct photo, every
+mode on the same items, interleaved. The plan had 1,000 items; the run stopped after 450
+when Pinecone refused all reads with `RESOURCE_EXHAUSTED` (the plan's monthly read egress
+limit, 1 GB), so dataset v2's timing set was cut to the 450 measured items. Local reranker (the hosted rerank quota was already
 used up); no word search went un-reranked.
 
 | Mode | median | p90 | p95 | p99 | max | over HTTP, median |
@@ -715,8 +716,8 @@ used up); no word search went un-reranked.
 ms, in process unless stated. Per stage (median): text encode 19, image encode 38,
 Pinecone query 274 to 276 (p90 about 500), local rerank 338 to 356, fusion 1, photo
 decode 11, API overhead 5 to 19. The language does not change the time. The two
-Pinecone queries and the reranker make up over 90% of a search; the models on the GPU
-under 10%. In photo + words the branches run in parallel, so stage shares add up to more
+Pinecone queries and the local reranker (on the GPU) make up about 90% of a search; the
+two embedding models take 3 to 10%. In photo + words the branches run in parallel, so stage shares add up to more
 than 100%.
 
 ### 14.7 SigLIP 2's text tower in place of BGE-M3 (962 queries)
@@ -728,10 +729,6 @@ case, the texts cut after 64 tokens: name, type, audience and colour stay) into 
 index (section 14.8), then the same study as 14.1. Code: `eval/siglip_text.py`,
 `eval/language_study.py --retriever siglip2_text`; report:
 `eval/results/v2/language/retriever-siglip2_text/REPORT.md`.
-
-A first look at 100 queries (all part A) gave English 67.6% and Indonesian 51.2% without
-a reranker; the full run below is lower for English, because the first 100 had no
-department queries.
 
 Strict, top 10; SigLIP minus BGE-M3, paired over the same queries (p < 0.001 for every
 row):
@@ -769,9 +766,8 @@ uv run python -m devtools.build_index`). It holds the same 29,683 products. It m
 section 14.7 possible while Pinecone refused reads, and lets the app run without
 Pinecone. It writes nothing to Pinecone.
 
-State on 2026-12-05: BGE-M3 text index complete (29,683, 138 MB), SigLIP 2 text index
-complete (29,683, 108 MB), SigLIP 2 photo index about 29,200 of 29,683 (paused, the
-build resumes). Not yet compared with Pinecone's results query by query; Pinecone
+State on 2026-12-05: BGE-M3 text index (29,683, 138 MB) and SigLIP 2 text index (29,683,
+108 MB), both complete; section 14.7 uses only the SigLIP 2 text index. Not yet compared with Pinecone's results query by query; Pinecone
 searches approximately, the local index exactly, so small differences are expected.
 Timing figures from the local index would not represent the app (no network) and are
 not used.

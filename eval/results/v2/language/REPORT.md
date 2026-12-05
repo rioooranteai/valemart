@@ -1,6 +1,6 @@
 # Multilingual study (test plan v2, dataset v2)
 
-Dataset v2, content `2558ba581e5d`; 962 queries (A 367 type+colour, B 595 with department), each in English and Indonesian (the same queries translated). Candidates: BGE-M3 + Pinecone, 50 per text, retrieved once. Every reranker reorders the same candidates; the application's own colourway cap and top 10 follow.
+Dataset v2, content `4a30b4c4cc0b`; 962 queries (A 367 type+colour, B 595 with department), each in English and Indonesian (the same queries translated). Candidates: BGE-M3 + Pinecone, 50 per text, retrieved once. Every reranker reorders the same candidates; the application's own colourway cap and top 10 follow.
 
 Scores: share of the top 10 that match. **Strict**: exact product type, colour (and department in part B). **Category**: the type's category (31 categories, `eval/dataset/taxonomy.py`), colour (and department). Brackets: 95% bootstrap interval; gaps are paired over the same queries, with a sign-flip permutation p-value.
 

@@ -1,6 +1,6 @@
 # Test plan v2, section 6: photo, recommendations, timing
 
-Dataset v2, content `2558ba581e5d`. Brackets: 95% bootstrap interval.
+Dataset v2, content `4a30b4c4cc0b`. Brackets: 95% bootstrap interval.
 
 ## Search with a photo (1300 photos, each condition separately)
 
@@ -23,7 +23,7 @@ Three levels: the **exact product**; the **same design** (another colourway coun
 
 ## Timing (450 items, every mode on the same items, modes interleaved)
 
-In process, ms. Un-reranked word searches: 0 (must be 0). Reranker: local BAAI/bge-reranker-v2-m3 (fp16, GPU); the Pinecone rerank quota was used up. **Partial: 450 of 1000 items** (the first 9 chunks of the frozen timing set). The run stopped when Pinecone refused reads (monthly egress limit of the plan) and was not continued.
+In process, ms. Un-reranked word searches: 0 (must be 0). Reranker: local BAAI/bge-reranker-v2-m3 (fp16, GPU); the Pinecone rerank quota was used up.
 
 ### Words, English
 

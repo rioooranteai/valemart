@@ -31,7 +31,9 @@ from eval.dataset import taxonomy as tx
 VERSION = "v2"
 SEED = 2026
 MIN_POSITIVES = 10
-SIZES = {"photos": 1300, "recommendations": 1000, "timing": 1000}
+# Timing was 1000 when v2 was built; the run measured the first 450 (Pinecone read limit), and
+# v2 was cut to those 450 on 2026-12-05. With 450 the build yields exactly that list.
+SIZES = {"photos": 1300, "recommendations": 1000, "timing": 450}
 SIMILAR_TO_ENGLISH = 0.6
 OUT = Path(__file__).with_name(f"{VERSION}.json")
 

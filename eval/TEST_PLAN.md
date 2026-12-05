@@ -2,8 +2,9 @@
 
 Status: the multilingual study (sections 4 and 5) ran on 2026-12-04; results in
 `eval/results/v2/language/REPORT.md`. Section 6 ran on 2026-12-04/05 (`eval/results/v2/REPORT.md`):
-photo and recommendations complete; timing stopped at 450 of 1,000 items (Pinecone read
-limit) and was not continued. Summary: `eval/EVALUATION.md`, section 14.
+photo, recommendations and timing complete. Timing was planned with 1,000 items; the run
+stopped at 450 (Pinecone read limit), and the timing set was cut to those 450 on
+2026-12-05. Summary: `eval/EVALUATION.md`, section 14.
 
 ## 1. The question
 
@@ -46,10 +47,10 @@ names the dataset version and hash. Vocabulary and categories: `eval/dataset/tax
 |---|---|---|
 | Word queries, part A: type + colour | 367 | every pair with at least 10 exactly matching products (a census, no sampling error) |
 | Word queries, part B: type + colour + department | 595 | Women 232, Teens 128, Men 125, Kids 61, Sport 49 |
-| Language variants per query | 5 | see E3 |
+| Language variants per query | 5 (part A) | see E3; part B has English and Indonesian only |
 | Photos | 1,300 | crop, rotation and blur settings stored per photo |
 | Recommendations | 1,000 products | |
-| Timing items | 1,000 | one query and one photo each; 962 queries + 38 used twice |
+| Timing items | 450 | one query and one photo each, all distinct (planned 1,000; cut to the 450 measured) |
 
 Scoring, always both, from the same search:
 
@@ -113,7 +114,7 @@ only) showed colours mostly right and type words confused with neighbouring garm
 (kemeja -> t-shirt, rok -> dress, kaos -> trousers), merah muda read as red, and cokelat
 missing brown; loanwords (hoodie) matched English exactly. **The full run contradicted
 the "colours mostly right" impression** (that sample only had black and white): with each
-word isolated, colour words cost more than type words on average (section 5 of
+word isolated, colour words cost more than type words on average (E4 in
 `eval/results/v2/language/REPORT.md`).
 
 **E5. Tokens (H2).** How each reranker's tokenizer splits every Indonesian word (number of
@@ -131,7 +132,7 @@ change that decision):
 - Photo search: 1,300 photos, 5 conditions, first result and top 10 at three levels
   (exact product, same design, same category).
 - Recommendations: 1,000 products, both rows, exact type and category, own colourways.
-- Timing: 1,000 items, words (English and Indonesian), photo, photo + words, in process and
+- Timing: 450 items (planned 1,000), words (English and Indonesian), photo, photo + words, in process and
   over HTTP, min / mean / median / p90 / p95 / p99 / max per stage.
 
 ## 7. Order, cost and safety

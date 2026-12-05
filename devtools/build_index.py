@@ -30,7 +30,7 @@ from devtools.indexing.pipeline import IndexBuilder, Kind, plan_build
 
 logger = logging.getLogger("devtools.build_index")
 
-_INDEX_NAME = {Kind.IMAGE: app_config.PINECONE_IMAGE_INDEX, Kind.TEXT: app_config.PINECONE_TEXT_INDEX}
+_INDEX_NAME = {Kind.IMAGE: app_config.IMAGE_INDEX_NAME, Kind.TEXT: app_config.TEXT_INDEX_NAME}
 _DIMENSION = {Kind.IMAGE: app_config.IMAGE_EMBEDDING_DIM, Kind.TEXT: app_config.TEXT_EMBEDDING_DIM}
 
 
@@ -66,7 +66,7 @@ def main(argv: list[str] | None = None) -> int:
 
     from app.tools import factory
 
-    local = infra.VECTOR_INDEX_PROVIDER.lower() == "local"
+    local = infra.VECTOR_INDEX_PROVIDER == "local"
     if local and args.recreate:
         logger.error("--recreate is for the hosted index; delete %s to rebuild the local one.", infra.local_index_dir)
         return 2

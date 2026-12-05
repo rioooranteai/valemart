@@ -127,7 +127,7 @@ def timing(max_seconds: float) -> None:
     """Every timing item in every mode: per-stage times in process, then over HTTP."""
     from fastapi.testclient import TestClient
 
-    from app.api.image_upload import _decode
+    from app.api.image_upload import decode_image
     from app.app_factory import create_app
     from eval.stage_log import capture
 
@@ -147,7 +147,7 @@ def timing(max_seconds: float) -> None:
                 q = queries[item["qid"]]
                 raw = tools.image_store.find(item["photo"]).path.read_bytes()
                 t = time.perf_counter()
-                image = _decode(raw, app_config.UPLOAD_MAX_PIXELS)
+                image = decode_image(raw, app_config.UPLOAD_MAX_PIXELS)
                 decode_ms = (time.perf_counter() - t) * 1000
                 rows = {"decode_ms": round(decode_ms, 2), "bytes": len(raw)}
                 order = MODES[i % len(MODES):] + MODES[: i % len(MODES)]

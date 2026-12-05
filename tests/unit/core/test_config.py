@@ -43,3 +43,16 @@ def test_app_config_search_limits_are_consistent():
     assert 1 <= cfg.DEFAULT_TOP_K <= cfg.MAX_TOP_K
     assert 0.0 <= cfg.DEFAULT_IMAGE_WEIGHT <= 1.0
     assert cfg.MAX_TOP_K <= cfg.IMAGE_CANDIDATES
+
+
+def test_provider_settings_are_case_insensitive_and_checked(monkeypatch):
+    import pydantic
+
+    monkeypatch.setenv("RERANKER_PROVIDER", "LOCAL")
+    monkeypatch.setenv("VECTOR_INDEX_PROVIDER", " Pinecone ")
+    infra = Infra()
+    assert (infra.RERANKER_PROVIDER, infra.VECTOR_INDEX_PROVIDER) == ("local", "pinecone")
+
+    monkeypatch.setenv("VECTOR_INDEX_PROVIDER", "faiss")
+    with pytest.raises(pydantic.ValidationError):
+        Infra()

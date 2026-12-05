@@ -18,7 +18,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -79,10 +81,16 @@ class Infra(BaseSettings):
     DATA_DIR: Path = PROJECT_ROOT / "data"
     IMAGE_DIR: Path | None = None
     MODEL_DEVICE: str = "auto"
-    RERANKER_PROVIDER: str = "pinecone"
-    VECTOR_INDEX_PROVIDER: str = "pinecone"
+    RERANKER_PROVIDER: Literal["pinecone", "local"] = "pinecone"
+    VECTOR_INDEX_PROVIDER: Literal["pinecone", "local"] = "pinecone"
     LOCAL_INDEX_DIR: Path | None = None
     WEB_APP_DIR: Path | None = PROJECT_ROOT / "web-app"
+
+    @field_validator("RERANKER_PROVIDER", "VECTOR_INDEX_PROVIDER", mode="before")
+    @classmethod
+    def _lower_case(cls, value: object) -> object:
+        # ``LOCAL`` and ``local`` mean the same; anything else fails at startup.
+        return value.strip().lower() if isinstance(value, str) else value
 
     @property
     def image_dir(self) -> Path:
@@ -120,9 +128,11 @@ class AppConfig:
     # fp16 halves BGE-M3's memory (~1.1 GB instead of ~2.2 GB); needed on a 4 GB GPU.
     TEXT_ENCODER_FP16: bool = True
 
-    # ── Pinecone indexes (serverless) ─────────────────────────────────────────
-    PINECONE_IMAGE_INDEX: str = "fashion-image-768"
-    PINECONE_TEXT_INDEX: str = "fashion-text-1024"
+    # ── Vector indexes ────────────────────────────────────────────────────────
+    # Index names: the Pinecone index, or the folder under LOCAL_INDEX_DIR for the local one.
+    IMAGE_INDEX_NAME: str = "fashion-image-768"
+    TEXT_INDEX_NAME: str = "fashion-text-1024"
+    # Pinecone only:
     PINECONE_NAMESPACE: str = "Fashion Product"
     # REST API version for the calls made with httpx (list / fetch).
     PINECONE_REST_API_VERSION: str = "2025-04"

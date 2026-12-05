@@ -26,7 +26,7 @@ from collections.abc import Sequence
 
 from fastapi.testclient import TestClient
 
-from app.api.image_upload import _decode  # the decode the upload path runs
+from app.api.image_upload import decode_image  # the decode the upload path runs
 from app.app_factory import create_app
 from app.bootstrap.container import Container
 from app.core.config import app_config
@@ -73,7 +73,7 @@ def _in_process(
     with capture() as log:
         for i, (data, query) in enumerate(zip(photos, queries, strict=False)):
             started = time.perf_counter()
-            image = _decode(data, app_config.UPLOAD_MAX_PIXELS)
+            image = decode_image(data, app_config.UPLOAD_MAX_PIXELS)
             decode.append(_ms(started))
             for mode in MODES[i % 3 :] + MODES[: i % 3]:
                 if mode != "photo":

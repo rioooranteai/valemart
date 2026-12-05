@@ -6,26 +6,9 @@ with ``id``, ``score`` and ``metadata`` attributes (``score`` absent on fetched 
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from typing import Any
 
-from app.tools.vector_index.base import StoredRecord, VectorMatch
-from app.tools.vector_index.pinecone.filters import PRODUCT_ID_FIELD
-
-
-def product_id_of(vector_id: str, metadata: Mapping[str, Any] | None) -> str:
-    """Return the product ID of a record.
-
-    Args:
-        vector_id: The vector ID, ``<product_id>#<kind>``.
-        metadata: The record metadata, which normally carries ``product_id``.
-
-    Returns:
-        ``metadata["product_id"]`` when present, else the part of the ID before ``#``.
-    """
-    if metadata and metadata.get(PRODUCT_ID_FIELD):
-        return str(metadata[PRODUCT_ID_FIELD])
-    return vector_id.split("#", 1)[0]
+from app.tools.vector_index.base import StoredRecord, VectorMatch, product_id_of
 
 
 def to_match(raw: Any) -> VectorMatch:

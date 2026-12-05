@@ -120,9 +120,9 @@ def build_vector_indexes(
         if local_dir is None:
             raise ValueError("The local vector index needs local_dir.")
         return VectorIndexes(
-            image=LocalVectorIndex(local_dir / config.PINECONE_IMAGE_INDEX, name=config.PINECONE_IMAGE_INDEX,
+            image=LocalVectorIndex(local_dir / config.IMAGE_INDEX_NAME, name=config.IMAGE_INDEX_NAME,
                                    dimension=config.IMAGE_EMBEDDING_DIM),
-            text=LocalVectorIndex(local_dir / config.PINECONE_TEXT_INDEX, name=config.PINECONE_TEXT_INDEX,
+            text=LocalVectorIndex(local_dir / config.TEXT_INDEX_NAME, name=config.TEXT_INDEX_NAME,
                                   dimension=config.TEXT_EMBEDDING_DIM),
         )
     if provider == "pinecone":
@@ -133,14 +133,14 @@ def build_vector_indexes(
         client = PineconeGRPC(api_key=secrets.PINECONE_API_KEY)
         return VectorIndexes(
             image=PineconeVectorIndex(
-                client.Index(config.PINECONE_IMAGE_INDEX),
-                name=config.PINECONE_IMAGE_INDEX,
+                client.Index(config.IMAGE_INDEX_NAME),
+                name=config.IMAGE_INDEX_NAME,
                 namespace=config.PINECONE_NAMESPACE,
                 dimension=config.IMAGE_EMBEDDING_DIM,
             ),
             text=PineconeVectorIndex(
-                client.Index(config.PINECONE_TEXT_INDEX),
-                name=config.PINECONE_TEXT_INDEX,
+                client.Index(config.TEXT_INDEX_NAME),
+                name=config.TEXT_INDEX_NAME,
                 namespace=config.PINECONE_NAMESPACE,
                 dimension=config.TEXT_EMBEDDING_DIM,
             ),

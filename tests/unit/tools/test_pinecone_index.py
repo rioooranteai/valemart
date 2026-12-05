@@ -8,11 +8,11 @@ from app.tools.vector_index.base import (
     VectorIndexRequestError,
     VectorIndexTimeout,
     VectorIndexUnavailable,
+    product_id_of,
 )
 from app.tools.vector_index.pinecone.errors import translate
 from app.tools.vector_index.pinecone.filters import to_pinecone_filter
 from app.tools.vector_index.pinecone.index import PineconeVectorIndex
-from app.tools.vector_index.pinecone.mapping import product_id_of
 
 
 # ── filters ─────────────────────────────────────────────────────────────────────────

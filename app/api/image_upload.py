@@ -56,7 +56,7 @@ async def read_image(upload: UploadFile, limits: UploadLimits) -> Image.Image:
             "Upload a JPEG, PNG or WebP photo.", code="UNSUPPORTED_IMAGE_TYPE"
         )
     data = await _read_capped(upload, limits.max_bytes)
-    return await asyncio.to_thread(_decode, data, limits.max_pixels)
+    return await asyncio.to_thread(decode_image, data, limits.max_pixels)
 
 
 async def _read_capped(upload: UploadFile, max_bytes: int) -> bytes:
@@ -73,7 +73,22 @@ async def _read_capped(upload: UploadFile, max_bytes: int) -> bytes:
     return bytes(buffer)
 
 
-def _decode(data: bytes, max_pixels: int) -> Image.Image:
+def decode_image(data: bytes, max_pixels: int) -> Image.Image:
+    """Decode an uploaded photo, refusing files that are not images or too large.
+
+    Public so the eval times the exact decode the upload path runs.
+
+    Args:
+        data: The uploaded bytes.
+        max_pixels: Largest width x height accepted (``UPLOAD_MAX_PIXELS``).
+
+    Returns:
+        The decoded image.
+
+    Raises:
+        ValidationError: The bytes are not a readable image.
+        PayloadTooLarge: The image has more than ``max_pixels`` pixels.
+    """
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)

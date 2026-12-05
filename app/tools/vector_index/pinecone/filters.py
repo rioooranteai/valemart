@@ -8,10 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.tools.vector_index.base import MetadataFilter
-
-# Metadata field that holds the product ID on every Vale Mart record.
-PRODUCT_ID_FIELD = "product_id"
+from app.tools.vector_index.base import PRODUCT_ID_FIELD, MetadataFilter
 
 
 def to_pinecone_filter(metadata_filter: MetadataFilter | None) -> dict[str, Any] | None:

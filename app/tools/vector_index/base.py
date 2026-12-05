@@ -18,6 +18,24 @@ from typing import Any
 
 MetadataValue = str | int | float | bool
 
+# Metadata field that holds the product ID on every Vale Mart record.
+PRODUCT_ID_FIELD = "product_id"
+
+
+def product_id_of(vector_id: str, metadata: Mapping[str, Any] | None) -> str:
+    """Return the product ID of a record.
+
+    Args:
+        vector_id: The vector ID, ``<product_id>#<kind>``.
+        metadata: The record metadata, which normally carries ``product_id``.
+
+    Returns:
+        ``metadata["product_id"]`` when present, else the part of the ID before ``#``.
+    """
+    if metadata and metadata.get(PRODUCT_ID_FIELD):
+        return str(metadata[PRODUCT_ID_FIELD])
+    return vector_id.split("#", 1)[0]
+
 
 @dataclass(frozen=True)
 class MetadataFilter:

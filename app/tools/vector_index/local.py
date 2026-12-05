@@ -14,13 +14,14 @@ from __future__ import annotations
 
 import json
 import threading
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Iterator, Sequence
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
 from app.tools.vector_index.base import (
+    PRODUCT_ID_FIELD,
     BaseVectorIndex,
     IndexStats,
     MetadataFilter,
@@ -29,9 +30,8 @@ from app.tools.vector_index.base import (
     VectorIndexRequestError,
     VectorIndexUnavailable,
     VectorMatch,
+    product_id_of,
 )
-
-PRODUCT_ID_FIELD = "product_id"
 
 
 class LocalVectorIndex(BaseVectorIndex):
@@ -140,7 +140,7 @@ class LocalVectorIndex(BaseVectorIndex):
     def _match(self, row: int, score: float) -> VectorMatch:
         metadata = self._metadata[row]
         vid = self._ids[row]
-        return VectorMatch(id=vid, product_id=_product_id(vid, metadata), score=score, metadata=metadata)
+        return VectorMatch(id=vid, product_id=product_id_of(vid, metadata), score=score, metadata=metadata)
 
     def query(
         self, vector: Sequence[float], top_k: int, filter: MetadataFilter | None = None  # noqa: A002
@@ -171,7 +171,7 @@ class LocalVectorIndex(BaseVectorIndex):
             row = self._row.get(vid)
             if row is not None:
                 metadata = self._metadata[row]
-                out[vid] = StoredRecord(id=vid, product_id=_product_id(vid, metadata), metadata=metadata)
+                out[vid] = StoredRecord(id=vid, product_id=product_id_of(vid, metadata), metadata=metadata)
         return out
 
     def list_ids(self, prefix: str | None = None) -> Iterator[str]:
@@ -218,7 +218,3 @@ class LocalVectorIndex(BaseVectorIndex):
         """Raise ``VectorIndexUnavailable`` when the index folder holds no part."""
         if not self._parts():
             raise VectorIndexUnavailable(f"local index {self._name} is empty or missing: {self._dir}")
-
-
-def _product_id(vector_id: str, metadata: Mapping[str, Any]) -> str:
-    return str(metadata.get(PRODUCT_ID_FIELD) or vector_id.split("#", 1)[0])

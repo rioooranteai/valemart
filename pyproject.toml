@@ -79,7 +79,6 @@ explicit = true
 [tool.ruff]
 line-length = 100
 target-version = "py311"
-# Legacy modules from before the refactor; each leaves this list when it is replaced.
 
 [tool.ruff.lint]
 # D: every module, class and public function has a Google-style docstring.

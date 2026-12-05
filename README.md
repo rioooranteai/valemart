@@ -217,8 +217,8 @@ app/
 │   ├── config.py           #   Secrets (.env) · Infra (OS env) · AppConfig (constants)
 │   ├── errors.py           #   ValemartError hierarchy, no FastAPI
 │   ├── concurrency.py      #   ModelExecutor (thread pool owned by the container)
-│   ├── timing.py · middleware.py
-│   └── observability/logs/ #   request IDs, context fields, text/JSON logs
+│   ├── timing.py
+│   └── observability/logs/ #   current request ID, context fields, text/JSON logs
 ├── tools/                  # one folder per tool: base.py (contract) + implementations
 │   ├── factory.py          #   the only place that picks implementations
 │   ├── encoders/           #   SigLIP 2 (photos), BGE-M3 ([CLS], text)
@@ -232,6 +232,7 @@ app/
 └── api/
     ├── routers/            #   search · products · catalog · images · health
     ├── schemas/            #   Pydantic in/out, with from_domain()
+    ├── middleware.py · request_id.py   # CORS, X-Request-ID
     ├── dependencies.py · error_handlers.py · image_upload.py · web_app.py
 
 eval/                       # offline evaluation (python -m eval); results/ holds each run

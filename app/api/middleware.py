@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.core.observability.logs.request_id import REQUEST_ID_HEADER, RequestIDMiddleware
+from app.api.request_id import REQUEST_ID_HEADER, RequestIDMiddleware
 
 
 def register_middleware(app: FastAPI, allowed_origins: list[str]) -> None:

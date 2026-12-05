@@ -12,12 +12,12 @@ from pathlib import Path
 from fastapi import FastAPI
 
 from app.api.error_handlers import register_exception_handlers
+from app.api.middleware import register_middleware
 from app.api.router import register_routers
 from app.api.web_app import mount_web_app
 from app.bootstrap.container import Container
 from app.bootstrap.lifespan import make_lifespan
 from app.core.config import app_config, infra, secrets
-from app.core.middleware import register_middleware
 
 API_VERSION = "3.0.0"
 

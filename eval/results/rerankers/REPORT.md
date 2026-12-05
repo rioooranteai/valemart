@@ -19,12 +19,12 @@ Differences are in points, paired over the same queries, with a 95% bootstrap in
 
 ## Speed and memory (RTX 3050 Laptop, 4 GB)
 
-| Reranker | Precision | Load (s)¹ | Rerank 50 texts, ms: min | mean | median | p90 | p95 | max | GPU peak (GB) |
-|---|---|---|---|---|---|---|---|---|---|
-| cross-encoder/ms-marco-MiniLM-L-6-v2 | fp16 | 9.3 | 27 | 39 | 37 | 49 | 53 | 140 | 0.07 |
-| cross-encoder/ms-marco-MiniLM-L-12-v2 | fp16 | 8.2 | 45 | 63 | 58 | 73 | 99 | 239 | 0.09 |
-| BAAI/bge-reranker-v2-m3 | fp16 | 9.9 | 223 | 360 | 351 | 456 | 498 | 556 | 1.13 |
-| BAAI/bge-reranker-v2-m3 | fp32 | 9.0 | 714 | 1254 | 1204 | 1618 | 1823 | 2043 | 2.25 |
+| Reranker | Precision | Queries | Load (s)¹ | Rerank 50 texts, ms: min | mean | median | p90 | p95 | max | GPU peak (GB) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| cross-encoder/ms-marco-MiniLM-L-6-v2 | fp16 | both | 9.3 | 27 | 39 | 37 | 49 | 53 | 140 | 0.07 |
+| cross-encoder/ms-marco-MiniLM-L-12-v2 | fp16 | both | 8.2 | 45 | 63 | 58 | 73 | 99 | 239 | 0.09 |
+| BAAI/bge-reranker-v2-m3 | fp16 | both | 9.9 | 223 | 360 | 351 | 456 | 498 | 556 | 1.13 |
+| BAAI/bge-reranker-v2-m3 | fp32 | both | 9.0 | 714 | 1254 | 1204 | 1618 | 1823 | 2043 | 2.25 |
 
 ¹ Load time includes the download on a first run.
 

@@ -143,7 +143,7 @@ class LocalVectorIndex(BaseVectorIndex):
         return VectorMatch(id=vid, product_id=product_id_of(vid, metadata), score=score, metadata=metadata)
 
     def query(
-        self, vector: Sequence[float], top_k: int, filter: MetadataFilter | None = None  # noqa: A002
+        self, vector: Sequence[float], top_k: int, filter: MetadataFilter | None = None
     ) -> list[VectorMatch]:
         """Exact cosine search (see ``BaseVectorIndex.query``)."""
         self._ensure_loaded()
@@ -156,7 +156,7 @@ class LocalVectorIndex(BaseVectorIndex):
         return self._search(query / (norm or 1.0), top_k, filter)
 
     def query_by_id(
-        self, vector_id: str, top_k: int, filter: MetadataFilter | None = None  # noqa: A002
+        self, vector_id: str, top_k: int, filter: MetadataFilter | None = None
     ) -> list[VectorMatch]:
         """Search with a stored vector (see ``BaseVectorIndex.query_by_id``)."""
         self._ensure_loaded()

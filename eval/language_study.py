@@ -31,32 +31,47 @@ import time
 from collections import defaultdict
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from pathlib import Path
 
 from app.core.config import PROJECT_ROOT, app_config, infra, secrets
-from app.tools.reranker.base import BaseReranker
 from app.tools.vector_index.base import VectorMatch
 from eval.dataset import taxonomy as tx
 from eval.dataset.build import base_colour, load
+from eval.replay import ReplayCandidates, TimedReranker, replay_search_service
 from eval.stats import describe_ms, estimate, paired_p_value
 
 logger = logging.getLogger(__name__)
 
-CANDIDATES = PROJECT_ROOT / "data" / "eval" / "v2" / "candidates"
-OUT = PROJECT_ROOT / "eval" / "results" / "v2" / "language"
+_CANDIDATES = PROJECT_ROOT / "data" / "eval" / "v2" / "candidates"
+_OUT = PROJECT_ROOT / "eval" / "results" / "v2" / "language"
 # The retriever that finds the 50 candidates. ``bge_m3`` is the app's (BGE-M3 + the text
 # index); ``siglip2_text`` is SigLIP 2's text tower on a local index of the same texts
 # (eval/siglip_text.py). Each keeps its own candidates and results.
 RETRIEVERS = {"bge_m3": "BGE-M3 + Pinecone", "siglip2_text": "SigLIP 2 text tower + local index"}
-RETRIEVER = "bge_m3"
 
 
-def _use_retriever(name: str) -> None:
-    global CANDIDATES, OUT, RETRIEVER  # noqa: PLW0603 - one switch for the whole run
-    RETRIEVER = name
-    if name != "bge_m3":
-        CANDIDATES = CANDIDATES.parent / f"candidates-{name}"
-        OUT = OUT / f"retriever-{name}"
+@dataclass(frozen=True)
+class Study:
+    """One run of the study: the retriever and where its candidates and results live.
+
+    Attributes:
+        retriever: A key of ``RETRIEVERS``.
+        candidates: Folder of the cached candidates.
+        out: Folder of the results and ``REPORT.md``.
+    """
+
+    retriever: str
+    candidates: Path
+    out: Path
+
+    @classmethod
+    def of(cls, retriever: str = "bge_m3") -> Study:
+        """The folders of a retriever; the app's own (``bge_m3``) uses the base folders."""
+        if retriever == "bge_m3":
+            return cls(retriever, _CANDIDATES, _OUT)
+        return cls(retriever, _CANDIDATES.parent / f"candidates-{retriever}", _OUT / f"retriever-{retriever}")
+
 CHUNK = 100  # queries per chunk
 TOP = 10
 KEEP_METADATA = ("product_code", "category", "colour", "index_group", "text")
@@ -85,18 +100,18 @@ def _name(model: str) -> str:
 # ── step 1: candidates ────────────────────────────────────────────────────────
 
 
-def candidates(max_seconds: float, chunks: int | None = None) -> None:
+def candidates(study: Study, max_seconds: float, chunks: int | None = None) -> None:
     """Retrieve the 50 candidates of every text, chunk by chunk; skips finished chunks."""
     from app.tools.encoders.torch_utils import resolve_device
     from app.tools.factory import build_text_encoder, build_vector_indexes
 
     data = load()
-    CANDIDATES.mkdir(parents=True, exist_ok=True)
-    todo = [(n, qs) for n, qs in _chunks(data["queries"])[:chunks] if not (CANDIDATES / f"{n:03d}.json").exists()]
+    study.candidates.mkdir(parents=True, exist_ok=True)
+    todo = [(n, qs) for n, qs in _chunks(data["queries"])[:chunks] if not (study.candidates / f"{n:03d}.json").exists()]
     if not todo:
         logger.info("candidates: all chunks done")
         return
-    if RETRIEVER == "siglip2_text":
+    if study.retriever == "siglip2_text":
         from eval import siglip_text
 
         encoder = siglip_text.SigLIP2TextEncoder.load(resolve_device(infra.MODEL_DEVICE))
@@ -114,59 +129,28 @@ def candidates(max_seconds: float, chunks: int | None = None) -> None:
                     [m.product_id, round(m.score, 6), {k: m.metadata.get(k) for k in KEEP_METADATA}]
                     for m in matches
                 ]
-        (CANDIDATES / f"{n:03d}.json").write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
+        (study.candidates / f"{n:03d}.json").write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
         logger.info("candidates: chunk %d done (%d texts)", n, len(out))
         if time.monotonic() - started > max_seconds:
             logger.info("candidates: stopping after the time budget; run again to continue")
             return
 
 
-def _load_candidates(n: int) -> dict[str, list[VectorMatch]]:
-    raw = json.loads((CANDIDATES / f"{n:03d}.json").read_text(encoding="utf-8"))
+def _load_candidates(study: Study, n: int) -> dict[str, list[VectorMatch]]:
+    raw = json.loads((study.candidates / f"{n:03d}.json").read_text(encoding="utf-8"))
     return {key: [VectorMatch(f"{pid}#txt", pid, score, meta) for pid, score, meta in rows] for key, rows in raw.items()}
 
 
 # ── step 2: rerank ────────────────────────────────────────────────────────────
 
 
-class _Replay:
-    """Encoder and index stand-ins: the index returns whatever candidates were set last."""
-
-    def __init__(self) -> None:
-        self.matches: list[VectorMatch] = []
-
-    def encode_one(self, text: str) -> list[float]:
-        return [0.0]
-
-    def query(self, vector, top_k, filter=None) -> list[VectorMatch]:  # noqa: A002, ANN001
-        return self.matches[:top_k]
-
-
-class _Timed(BaseReranker):
-    def __init__(self, inner: BaseReranker | None) -> None:
-        self.inner = inner
-        self.last_ms = 0.0
-
-    @property
-    def model(self) -> str:
-        return self.inner.model if self.inner else "none"
-
-    def rerank(self, query, documents, top_n):  # noqa: ANN001
-        started = time.perf_counter()
-        hits = self.inner.rerank(query, documents, top_n)
-        self.last_ms = (time.perf_counter() - started) * 1000
-        return hits
-
-
-def run(model: str, fp32: bool, max_seconds: float) -> None:
+def run(study: Study, model: str, fp32: bool, max_seconds: float) -> None:
     """Rank every text (and the swap jobs) with one reranker, chunk by chunk."""
-    from eval.rerankers import _service
-
     data = load()
-    out_dir = OUT / _name(model)
+    out_dir = study.out / _name(model)
     out_dir.mkdir(parents=True, exist_ok=True)
     todo = [(n, qs) for n, qs in _chunks(data["queries"])
-            if not (out_dir / f"{n:03d}.json").exists() and (CANDIDATES / f"{n:03d}.json").exists()]
+            if not (out_dir / f"{n:03d}.json").exists() and (study.candidates / f"{n:03d}.json").exists()]
     if not todo:
         logger.info("%s: all chunks with candidates done", model)
         return
@@ -184,12 +168,12 @@ def run(model: str, fp32: bool, max_seconds: float) -> None:
                  "load_s": round(time.perf_counter() - t, 1)}
         inner.warm_up()
     (out_dir / "meta.json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
-    replay, timed = _Replay(), _Timed(inner)
+    replay, timed = ReplayCandidates(), TimedReranker(inner)
     started = time.monotonic()
     with ThreadPoolExecutor(1) as executor:
-        service = _service(replay, timed, executor)  # type: ignore[arg-type]
+        service = replay_search_service(replay, timed, executor)
         for n, qs in todo:
-            cands = _load_candidates(n)
+            cands = _load_candidates(study, n)
             out = {}
             for q in qs:
                 jobs = {slot: (slot, text) for slot, text in _slots(q).items()}
@@ -215,7 +199,7 @@ def run(model: str, fp32: bool, max_seconds: float) -> None:
 # ── step 3: tokens (E5) ───────────────────────────────────────────────────────
 
 
-def tokens(models: Sequence[str]) -> None:
+def tokens(study: Study, models: Sequence[str]) -> None:
     """How each tokenizer splits every query word, in both languages (no model weights)."""
     from transformers import AutoTokenizer
 
@@ -230,8 +214,8 @@ def tokens(models: Sequence[str]) -> None:
                 ids = tok(w[lang], add_special_tokens=False)["input_ids"]
                 rows[f"{lang}:{w[lang]}"] = {"pieces": tok.convert_ids_to_tokens(ids), "unknown": ids.count(unk)}
         out[model] = rows
-    OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / "tokens.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+    study.out.mkdir(parents=True, exist_ok=True)
+    (study.out / "tokens.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
 # ── step 4: report ────────────────────────────────────────────────────────────
@@ -252,9 +236,9 @@ def _share(q: dict, top: Sequence, lenient: bool) -> float:
     return sum(_match(q, row, lenient) for row in top[:TOP]) / TOP
 
 
-def _results(model: str) -> dict[str, dict]:
+def _results(study: Study, model: str) -> dict[str, dict]:
     out: dict[str, dict] = {}
-    for path in sorted((OUT / _name(model)).glob("[0-9][0-9][0-9].json")):
+    for path in sorted((study.out / _name(model)).glob("[0-9][0-9][0-9].json")):
         out |= json.loads(path.read_text(encoding="utf-8"))
     return out
 
@@ -276,15 +260,15 @@ def _gap(a: Sequence[float], b: Sequence[float], seed: int) -> str:
     return f"{e.mean * 100:+.1f} ({e.low * 100:+.1f} to {e.high * 100:+.1f}), {'p < 0.001' if p < 0.001 else f'p = {p:.3f}'}"
 
 
-def report() -> Path:  # noqa: C901, PLR0912, PLR0915 - one linear report
+def report(study: Study) -> Path:
     """Write REPORT.md from every finished model."""
     data = load()
     queries = data["queries"]
     by_part = {"A": [q for q in queries if q["part"] == "A"], "B": [q for q in queries if q["part"] == "B"]}
-    models = [m for m in ("none", *MODELS) if (OUT / _name(m)).exists()]
+    models = [m for m in ("none", *MODELS) if (study.out / _name(m)).exists()]
     complete = {}
     for m in models:
-        res = _results(m)
+        res = _results(study, m)
         expected = sum(len(_slots(q)) + (len(SWAPS) if m != "none" else 0) for q in queries)
         complete[m] = res if len(res) == expected else None
     L = [
@@ -292,7 +276,7 @@ def report() -> Path:  # noqa: C901, PLR0912, PLR0915 - one linear report
         "",
         f"Dataset {data['version']}, content `{data['content_sha256'][:12]}`; {len(queries)} queries "
         f"(A {len(by_part['A'])} type+colour, B {len(by_part['B'])} with department), each in English and "
-        "Indonesian (the same queries translated). Candidates: " f"{RETRIEVERS[RETRIEVER]}" ", 50 per text, retrieved once. "
+        "Indonesian (the same queries translated). Candidates: " f"{RETRIEVERS[study.retriever]}" ", 50 per text, retrieved once. "
         "Every reranker reorders the same candidates; the application's own colourway cap and top 10 follow.",
         "",
         "Scores: share of the top 10 that match. **Strict**: exact product type, colour (and department in "
@@ -330,7 +314,7 @@ def report() -> Path:  # noqa: C901, PLR0912, PLR0915 - one linear report
             for slot in ("en", "id"):
                 anys, counts = [], []
                 for n, qs in _chunks(queries):
-                    cands = _load_candidates(n)
+                    cands = _load_candidates(study, n)
                     for q in qs:
                         if q["part"] != part:
                             continue
@@ -422,7 +406,7 @@ def report() -> Path:  # noqa: C901, PLR0912, PLR0915 - one linear report
         L.append("")
 
     # E5
-    tok_path = OUT / "tokens.json"
+    tok_path = study.out / "tokens.json"
     if tok_path.exists():
         toks = json.loads(tok_path.read_text(encoding="utf-8"))
         L += ["## E5. How the tokenizers split the words", "",
@@ -449,7 +433,7 @@ def report() -> Path:  # noqa: C901, PLR0912, PLR0915 - one linear report
                 s = describe_ms(ms)
                 L.append(f"| {m} | {lang} | {s['min']:.0f} | {s['mean']:.0f} | {s['median']:.0f} | {s['p90']:.0f} | {s['p95']:.0f} | {s['max']:.0f} |")
         L.append("")
-    path = OUT / "REPORT.md"
+    path = study.out / "REPORT.md"
     path.write_text("\n".join(L), encoding="utf-8")
     return path
 
@@ -470,16 +454,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     sub.add_parser("report")
     parser.add_argument("--retriever", choices=tuple(RETRIEVERS), default="bge_m3")
     args = parser.parse_args(argv)
-    _use_retriever(args.retriever)
+    study = Study.of(args.retriever)
     logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stderr)
     if args.step == "candidates":
-        candidates(args.max_seconds, args.chunks)
+        candidates(study, args.max_seconds, args.chunks)
     elif args.step == "run":
-        run(args.model, args.fp32, args.max_seconds)
+        run(study, args.model, args.fp32, args.max_seconds)
     elif args.step == "tokens":
-        tokens(args.models)
+        tokens(study, args.models)
     else:
-        print(report())
+        print(report(study))
     return 0
 
 

@@ -35,7 +35,7 @@ MAX_TOKENS = 64
 class SigLIP2TextEncoder(BaseTextEncoder):
     """SigLIP 2's text tower (the vision tower is dropped at load)."""
 
-    def __init__(self, model, tokenizer, *, model_name: str, device: str, batch_size: int = 64) -> None:  # noqa: ANN001
+    def __init__(self, model, tokenizer, *, model_name: str, device: str, batch_size: int = 64) -> None:
         self._model = model
         self._tokenizer = tokenizer
         self._info = EncoderInfo(model=f"{model_name} (text tower)", device=device, dim=app_config.IMAGE_EMBEDDING_DIM)

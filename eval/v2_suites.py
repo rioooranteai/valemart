@@ -67,7 +67,7 @@ def _container():
     return tools, build_container(tools, app_config)
 
 
-def _hit(h) -> list:  # noqa: ANN001
+def _hit(h) -> list:
     p = h.product
     return [p.product_id, p.product_code, p.category, p.colour]
 
@@ -204,7 +204,7 @@ def _ci(values: Sequence[float], seed: int) -> str:
     return f"{e.mean * 100:.1f}% ({e.low * 100:.1f} to {e.high * 100:.1f})"
 
 
-def report() -> Path:  # noqa: C901, PLR0915 - one linear report
+def report() -> Path:
     """Write REPORT.md from the finished suites."""
     data = load()
     L = ["# Dataset v2: photo, recommendations, timing", "",

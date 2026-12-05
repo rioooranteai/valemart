@@ -30,11 +30,10 @@ from dataclasses import asdict
 from pathlib import Path
 
 from app.core.config import PROJECT_ROOT, app_config, infra, secrets
-from app.services.search.retrieval import ImageRetriever, TextRetriever
-from app.services.search.service import SearchLimits, SearchService
-from app.tools.reranker.base import BaseReranker
+from app.services.search.service import SearchService
 from app.tools.vector_index.base import VectorMatch
 from eval.queries import Query
+from eval.replay import ReplayCandidates, TimedReranker, replay_search_service
 from eval.stats import describe_ms, estimate, paired_p_value
 from eval.suites.scoring import TOP, has_type_and_colour, share
 
@@ -103,56 +102,6 @@ def candidates() -> None:
 # ── step 2: one model ─────────────────────────────────────────────────────────
 
 
-class _Cached:
-    """Encoder + index stand-ins that replay the cached candidates of the current query."""
-
-    def __init__(self, cache: dict[str, list[VectorMatch]]) -> None:
-        self._cache = cache
-        self._text = ""
-
-    def encode_one(self, text: str) -> list[float]:
-        self._text = text
-        return [0.0]
-
-    def query(self, vector, top_k, filter=None) -> list[VectorMatch]:  # noqa: A002, ANN001
-        return self._cache[self._text][:top_k]
-
-
-class _Timed(BaseReranker):
-    """Wraps a reranker and records the wall time of each call."""
-
-    def __init__(self, inner: BaseReranker) -> None:
-        self.inner = inner
-        self.ms: list[float] = []
-
-    @property
-    def model(self) -> str:
-        return self.inner.model
-
-    def rerank(self, query, documents, top_n):  # noqa: ANN001
-        started = time.perf_counter()
-        hits = self.inner.rerank(query, documents, top_n)
-        self.ms.append((time.perf_counter() - started) * 1000)
-        return hits
-
-
-def _service(cached: _Cached, reranker: BaseReranker, executor: ThreadPoolExecutor) -> SearchService:
-    c = app_config
-    return SearchService(
-        image=ImageRetriever(None, None, c.IMAGE_CANDIDATES),  # type: ignore[arg-type]
-        text=TextRetriever(cached, cached, reranker, c.TEXT_CANDIDATES),  # type: ignore[arg-type]
-        executor=executor,  # type: ignore[arg-type]
-        limits=SearchLimits(
-            default_top_k=c.DEFAULT_TOP_K,
-            max_top_k=c.MAX_TOP_K,
-            default_image_weight=c.DEFAULT_IMAGE_WEIGHT,
-            max_query_chars=c.MAX_QUERY_CHARS,
-            rrf_k=c.RRF_K,
-            max_per_design=c.MAX_COLOURWAYS_PER_DESIGN,
-        ),
-    )
-
-
 def _load_cache() -> dict[str, list[tuple[Query, list[VectorMatch]]]]:
     raw = json.loads(CANDIDATES.read_text(encoding="utf-8"))
     return {
@@ -164,7 +113,7 @@ def _load_cache() -> dict[str, list[tuple[Query, list[VectorMatch]]]]:
     }
 
 
-def _score(service: SearchService, items, rerank: bool) -> list[float]:  # noqa: ANN001
+def _score(service: SearchService, items: Sequence[tuple[Query, list[VectorMatch]]], rerank: bool) -> list[float]:
     scores = []
     for query, _ in items:
         result = service.search_text(query.text, top_k=TOP, rerank=rerank)
@@ -182,7 +131,7 @@ def run_model(model_name: str, fp32: bool) -> None:
     from app.tools.reranker.local_reranker import LocalReranker
 
     data = _load_cache()
-    cached = _Cached({q.text: m for items in data.values() for q, m in items})
+    cached = ReplayCandidates({q.text: m for items in data.values() for q, m in items})
     device = resolve_device(infra.MODEL_DEVICE)
     started = time.perf_counter()
     inner = LocalReranker.load(
@@ -196,7 +145,7 @@ def run_model(model_name: str, fp32: bool) -> None:
     inner.warm_up()
     if device == "cuda":
         torch.cuda.reset_peak_memory_stats()
-    reranker = _Timed(inner)
+    reranker = TimedReranker(inner)
     result: dict = {
         "model": model_name,
         "precision": "fp32" if fp32 or device != "cuda" else "fp16",
@@ -205,7 +154,7 @@ def run_model(model_name: str, fp32: bool) -> None:
         **MODELS.get(model_name, {}),
     }
     with ThreadPoolExecutor(1) as executor:
-        service = _service(cached, reranker, executor)
+        service = replay_search_service(cached, reranker, executor)
         for suite, items in data.items():
             start = len(reranker.ms)
             result[suite] = _score(service, items, rerank=True)
@@ -222,9 +171,9 @@ def run_model(model_name: str, fp32: bool) -> None:
 def run_baseline() -> None:
     """Vector order (no reranker), on the same cached candidates."""
     data = _load_cache()
-    cached = _Cached({q.text: m for items in data.values() for q, m in items})
+    cached = ReplayCandidates({q.text: m for items in data.values() for q, m in items})
     with ThreadPoolExecutor(1) as executor:
-        service = _service(cached, _Timed(None), executor)  # type: ignore[arg-type]
+        service = replay_search_service(cached, TimedReranker(None), executor)
         result = {"model": "none (vector order)", "precision": "", "device": "", "load_s": 0.0}
         for suite, items in data.items():
             result[suite] = _score(service, items, rerank=False)

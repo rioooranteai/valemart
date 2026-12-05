@@ -63,7 +63,7 @@ def sample(tools):
 
 def _stored(index, ids):
     """Raw stored vectors (values + metadata), through the Pinecone handle."""
-    response = index._index.fetch(ids=ids, namespace=index._namespace)  # noqa: SLF001
+    response = index._index.fetch(ids=ids, namespace=index._namespace)
     return {vid: (list(v.values), dict(v.metadata or {})) for vid, v in response.vectors.items()}
 
 

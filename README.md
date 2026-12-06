@@ -404,6 +404,6 @@ and CORS stays closed by default.
 ## Author
 
 **Mario Valerian Rante Ta'dung**
-- GitHub: [@riooorante](https://github.com/riooorante)
+- GitHub: [@rioooranteai](https://github.com/rioooranteai)
 - LinkedIn: [linkedin.com/in/mario-tadung](https://linkedin.com/in/mario-tadung)
 - Email: rantetadungrio@gmail.com

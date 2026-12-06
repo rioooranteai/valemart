@@ -54,11 +54,6 @@ def paired_p_value(a: Sequence[float], b: Sequence[float], seed: int = 0) -> flo
     return (extreme + 1) / (RESAMPLES + 1)
 
 
-def median_seconds(durations_ms: Sequence[float]) -> float:
-    """Median of durations in milliseconds, in seconds."""
-    return statistics.median(durations_ms) / 1000
-
-
 def percentile(values: Sequence[float], q: float) -> float:
     """Nearest-rank percentile (``q`` in 0..100) of a non-empty sample."""
     ordered = sorted(values)

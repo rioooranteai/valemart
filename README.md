@@ -235,7 +235,7 @@ app/
     ├── middleware.py · request_id.py   # CORS, X-Request-ID
     ├── dependencies.py · error_handlers.py · image_upload.py · web_app.py
 
-eval/                       # offline evaluation (python -m eval); results/ holds each run
+eval/                       # offline evaluation on dataset v2; results/v2/ holds the runs
 devtools/                   # offline: never imported by app/
 ├── download_hm.py          #   articles.csv / photos from the Kaggle zip, by byte range
 ├── build_index.py          #   incremental index build (--dry-run, --limit, --only, --recreate)
@@ -318,8 +318,7 @@ What the numbers say:
   about 345 ms per local rerank; the embedding models take 20 to 45 ms.
 
 ```bash
-uv run python -m eval                               # first-sample suites (text, photo, ...)
-uv run python -m eval.language_study candidates     # multilingual study on dataset v2: then run, tokens, report
+uv run python -m eval.language_study candidates     # multilingual study: then run, tokens, report
 uv run python -m eval.v2_suites photo | recommendations | timing | report
 ```
 

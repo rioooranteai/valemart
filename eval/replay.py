@@ -1,8 +1,7 @@
 """Run the app's own text search on cached candidates, to compare rerankers fairly.
 
-The reranker studies (``eval.rerankers``, ``eval.language_study``) retrieve the 50
-candidates of every text once, then let each reranker reorder exactly those. These
-stand-ins make ``SearchService.search_text`` do that: ``ReplayCandidates`` plays both the
+The reranker study (``eval.language_study``) retrieves the 50 candidates of every text
+once, then lets each reranker reorder exactly those. These stand-ins make ``SearchService.search_text`` do that: ``ReplayCandidates`` plays both the
 text encoder and the text index and returns the cached candidates, ``TimedReranker``
 records how long each rerank call takes, and ``replay_search_service`` wires them into a
 service with the app's own limits (colourway cap, top 10).

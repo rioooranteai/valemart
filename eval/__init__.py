@@ -1,12 +1,11 @@
-"""Offline evaluation of Vale Mart's search, on the real models and Pinecone indexes.
+"""Offline evaluation of Vale Mart's search on the frozen dataset v2.
 
-Reproduces every number of the portfolio's "How well Vale Mart finds things" figure with
-the current code: text search with and without the reranker, Indonesian queries (overall
-and word by word), photo search on distorted catalogue photos, the two recommendation
-rows, and latency. Labels are automatic (product type and colour from the catalogue).
+Uses the real models and indexes and reads only. Labels are automatic (product type,
+colour and department from the catalogue). See ``eval/EVALUATION.md``.
 
-Run:  uv run python -m eval            (all suites; reads the indexes, never writes)
-      uv run python -m eval --only text,photo --limit 20
+Run:  uv run python -m eval.dataset summary          (the frozen dataset)
+      uv run python -m eval.language_study candidates   (then run, tokens, report)
+      uv run python -m eval.v2_suites photo | recommendations | timing | report
 
-Results go to ``eval/results/<date>.json`` and ``.md``.
+Results go to ``eval/results/v2/``.
 """
